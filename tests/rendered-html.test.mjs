@@ -1,0 +1,291 @@
+import assert from "node:assert/strict";
+import { access, readFile } from "node:fs/promises";
+import test from "node:test";
+
+async function render(pathname = "/", init = {}) {
+  const workerUrl = new URL("../dist/server/index.js", import.meta.url);
+  workerUrl.searchParams.set("test", `${process.pid}-${Date.now()}`);
+  const { default: worker } = await import(workerUrl.href);
+
+  return worker.fetch(
+    new Request(`http://localhost${pathname}`, {
+      ...init,
+      headers: { accept: "text/html", ...init.headers },
+    }),
+    { ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) } },
+    { waitUntil() {}, passThroughOnException() {} },
+  );
+}
+
+test("server-renders the Coordinate Studio product foundation", async () => {
+  const response = await render();
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
+
+  const html = await response.text();
+  assert.match(html, /<title>Coordinate Studio<\/title>/i);
+  assert.match(html, /From a memory on the map to an engraving-ready design/i);
+  assert.match(html, /Start a design/i);
+  assert.match(html, /operator workspace/i);
+  assert.doesNotMatch(html, /codex-preview|react-loading-skeleton|Your site is taking shape/i);
+});
+
+test("serves route shells and project-specific social metadata", async () => {
+  const [products, design, dashboard, layout, og] = await Promise.all([
+    render("/products"),
+    render("/design/new"),
+    render("/dashboard"),
+    readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
+    access(new URL("../public/og.png", import.meta.url)),
+  ]);
+
+  assert.equal(products.status, 200);
+  assert.equal(design.status, 200);
+  assert.equal(dashboard.status, 200);
+  const productsHtml = await products.text();
+  assert.match(productsHtml, /Choose the canvas/i);
+  assert.match(productsHtml, /data-product-model="bar-pendant"/i);
+  const designHtml = await design.text();
+  assert.match(designHtml, /Place the memory precisely/i);
+  assert.match(designHtml, /Where did it happen/i);
+  assert.match(designHtml, /Exact coordinates/i);
+  assert.match(designHtml, /Decimal degrees/i);
+  assert.match(designHtml, /data-product-model="bar-pendant"/i);
+  assert.match(designHtml, /Preview mode/i);
+  const dashboardHtml = await dashboard.text();
+  assert.match(dashboardHtml, /Production authority begins with identity/i);
+  assert.match(dashboardHtml, /Protected operations/i);
+  assert.doesNotMatch(dashboardHtml, /Priority jobs|customerEmail|formattedCoordinates/i);
+  assert.match(layout, /\/og\.png/);
+  assert.match(layout, /x-forwarded-host/);
+  assert.equal(og, undefined);
+});
+
+test("serves public privacy, terms, support, and data-request guidance", async () => {
+  const [privacy, terms, support, deletion] = await Promise.all([
+    render("/privacy"),
+    render("/terms"),
+    render("/support"),
+    render("/data-deletion"),
+  ]);
+  for (const response of [privacy, terms, support, deletion]) {
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
+  }
+  assert.match(await privacy.text(), /Raw Shopify compliance webhook bodies: not retained/i);
+  assert.match(await terms.text(), /Shopify remains authoritative/i);
+  assert.match(await support.text(), /shopheckllc@gmail\.com/i);
+  assert.match(await deletion.text(), /A pending internal review is not treated as a completed deletion/i);
+});
+
+test("renders Sprint 3 design and authentication boundaries without credentials", async () => {
+  const [projectResponse, signInResponse] = await Promise.all([
+    render("/design/00000000-0000-4000-8000-000000000001"),
+    render("/auth/sign-in?next=/account/designs"),
+  ]);
+
+  assert.equal(projectResponse.status, 200);
+  assert.match(await projectResponse.text(), /Make the place unmistakably yours/i);
+  assert.equal(signInResponse.status, 200);
+  const signInHtml = await signInResponse.text();
+  assert.match(signInHtml, /Keep the design with you/i);
+  assert.match(signInHtml, /Supabase authentication is not configured/i);
+});
+
+test("renders Sprint 4 commerce boundaries without provider credentials", async () => {
+  const [cartResponse, checkoutResponse, confirmationResponse] = await Promise.all([
+    render("/cart"),
+    render("/checkout"),
+    render("/order/00000000-0000-4000-8000-000000000001/confirmation"),
+  ]);
+  assert.equal(cartResponse.status, 200);
+  assert.match(await cartResponse.text(), /Every line is repriced on the server/i);
+  assert.equal(checkoutResponse.status, 200);
+  assert.match(await checkoutResponse.text(), /hands payment collection to Stripe/i);
+  assert.equal(confirmationResponse.status, 200);
+  assert.match(await confirmationResponse.text(), /never the redirect URL/i);
+});
+
+test("reports Sprint 11, labels fallback data, and fails closed for production", async () => {
+  const [healthResponse, catalogResponse, productionResponse] = await Promise.all([
+    render("/api/health"),
+    render("/api/v1/catalog/products"),
+    render("/api/v1/production/jobs"),
+  ]);
+
+  assert.equal(healthResponse.status, 200);
+  const health = await healthResponse.json();
+  assert.equal(health.sprint, 11);
+  assert.equal(health.integrations.database, false);
+
+  assert.equal(catalogResponse.status, 200);
+  const catalog = await catalogResponse.json();
+  assert.equal(catalog.meta.source, "preview");
+  assert.equal(catalog.meta.persistent, false);
+  assert.equal(catalog.included.templates.length, 6);
+
+  assert.equal(productionResponse.status, 503);
+  const production = await productionResponse.json();
+  assert.equal(production.error.code, "STAFF_AUTH_NOT_CONFIGURED");
+});
+
+test("serves an untrusted embedded product studio and fails closed before Shopify authentication", async () => {
+  const [shellResponse, bootstrapResponse, calibrationResponse] = await Promise.all([
+    render("/shopify?shop=untrusted.myshopify.com&host=untrusted"),
+    render("/api/v1/shopify/session/bootstrap", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+    }),
+    render("/api/v1/storefront/calibration"),
+  ]);
+
+  assert.equal(shellResponse.status, 200);
+  assert.match(shellResponse.headers.get("content-security-policy") ?? "", /frame-ancestors https:\/\/admin\.shopify\.com https:\/\/\*\.myshopify\.com/i);
+  const shell = await shellResponse.text();
+  assert.match(shell, /Shopify application environment is not configured yet/i);
+  assert.match(shell, /Select, calibrate, approve, publish/i);
+  assert.match(shell, /Shopify-managed billing/i);
+  const visibleShell = shell.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
+  assert.doesNotMatch(visibleShell, /untrusted\.myshopify\.com|customerEmail|accessToken|tenantId/i);
+
+  assert.equal(bootstrapResponse.status, 503);
+  const bootstrap = await bootstrapResponse.json();
+  assert.equal(bootstrap.error.code, "SHOPIFY_EMBEDDED_NOT_CONFIGURED");
+  assert.equal(calibrationResponse.status, 503);
+  assert.equal((await calibrationResponse.json()).error.code, "STAFF_AUTH_NOT_CONFIGURED");
+});
+
+test("loads the current App Bridge only on the configured embedded route", async () => {
+  const keys = [
+    "SHOPIFY_CLIENT_ID",
+    "SHOPIFY_CLIENT_SECRET",
+    "STOREFRONT_CREDENTIAL_ENCRYPTION_KEY",
+    "NEXT_PUBLIC_APP_URL",
+    "DATABASE_URL",
+  ];
+  const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+  Object.assign(process.env, {
+    SHOPIFY_CLIENT_ID: "embedded-test-client",
+    SHOPIFY_CLIENT_SECRET: "embedded-test-secret",
+    STOREFRONT_CREDENTIAL_ENCRYPTION_KEY: "embedded-test-envelope-key",
+    NEXT_PUBLIC_APP_URL: "https://app.example.com",
+    DATABASE_URL: "postgresql://test:test@127.0.0.1:5432/test",
+  });
+  try {
+    const [response, unauthenticated, unauthenticatedBilling] = await Promise.all([
+      render("/shopify"),
+      render("/api/v1/shopify/session/bootstrap", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      }),
+      render("/api/v1/shopify/billing"),
+    ]);
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    assert.match(html, /<meta[^>]+name="shopify-api-key"[^>]+content="embedded-test-client"/i);
+    assert.match(html, /https:\/\/cdn\.shopify\.com\/shopifycloud\/app-bridge\.js/i);
+    const scriptTags = [...html.matchAll(/<script\b[^>]*>/gi)].map(([tag]) => tag);
+    assert.ok(scriptTags.length >= 2);
+    assert.match(scriptTags[0], /https:\/\/cdn\.shopify\.com\/shopifycloud\/app-bridge\.js/i);
+    assert.doesNotMatch(scriptTags[0], /\s(?:async|defer|type)(?:\s|=|>)/i);
+    assert.equal(
+      scriptTags.filter((tag) => /https:\/\/cdn\.shopify\.com\/shopifycloud\/app-bridge\.js/i.test(tag)).length,
+      1,
+    );
+    assert.equal(unauthenticated.status, 401);
+    assert.equal((await unauthenticated.json()).error.code, "SHOPIFY_SESSION_TOKEN_MISSING");
+    assert.equal(unauthenticatedBilling.status, 401);
+    assert.match(html, /data-calibration-workspace/i);
+    assert.match(html, /data-import-selected/i);
+    assert.match(html, /data-billing-plan/i);
+    assert.match(html, /data-sync-billing/i);
+  } finally {
+    for (const key of keys) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+  }
+});
+
+test("rejects an invalid Shopify privacy signature before parsing or database access", async () => {
+  const keys = [
+    "SHOPIFY_CLIENT_ID",
+    "SHOPIFY_CLIENT_SECRET",
+    "STOREFRONT_CREDENTIAL_ENCRYPTION_KEY",
+    "NEXT_PUBLIC_APP_URL",
+    "DATABASE_URL",
+  ];
+  const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+  Object.assign(process.env, {
+    SHOPIFY_CLIENT_ID: "privacy-test-client",
+    SHOPIFY_CLIENT_SECRET: "privacy-test-secret",
+    STOREFRONT_CREDENTIAL_ENCRYPTION_KEY: "privacy-test-envelope-key",
+    NEXT_PUBLIC_APP_URL: "https://app.example.com",
+    DATABASE_URL: "postgresql://invalid:invalid@127.0.0.1:1/unreachable",
+  });
+  try {
+    const response = await render("/api/webhooks/storefront/shopify/compliance", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-shopify-hmac-sha256": "invalid",
+        "x-shopify-shop-domain": "untrusted.myshopify.com",
+        "x-shopify-topic": "customers/data_request",
+        "x-shopify-webhook-id": "privacy-invalid-signature",
+      },
+      body: "{not-json",
+    });
+    assert.equal(response.status, 401);
+    assert.equal((await response.json()).error.code, "INVALID_SHOPIFY_SIGNATURE");
+  } finally {
+    for (const key of keys) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+  }
+});
+
+test("ships minimum Shopify scopes, mandatory compliance topics, app proxy, and lifecycle webhooks", async () => {
+  const [config, productionConfig, nextConfig, extensionConfig, block, script, repository, privacyRoute, privacyMigration] = await Promise.all([
+    readFile(new URL("../shopify.app.toml", import.meta.url), "utf8"),
+    readFile(new URL("../shopify.app.production.toml", import.meta.url), "utf8"),
+    readFile(new URL("../next.config.ts", import.meta.url), "utf8"),
+    readFile(new URL("../extensions/coordinate-studio/shopify.extension.toml", import.meta.url), "utf8"),
+    readFile(new URL("../extensions/coordinate-studio/blocks/coordinate-studio.liquid", import.meta.url), "utf8"),
+    readFile(new URL("../extensions/coordinate-studio/assets/coordinate-studio.js", import.meta.url), "utf8"),
+    readFile(new URL("../lib/db/storefront-design-repository.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/webhooks/storefront/shopify/compliance/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../prisma/migrations/20260729143000_compliance_privacy_foundation/migration.sql", import.meta.url), "utf8"),
+  ]);
+
+  assert.match(config, /scopes\s*=\s*"read_products,read_orders,write_app_proxy"/);
+  assert.match(config, /use_legacy_install_flow\s*=\s*false/);
+  assert.match(config, /\[app_proxy\][\s\S]*url\s*=\s*"https:\/\/[^"]+\/api\/shopify\/storefront"[\s\S]*subpath\s*=\s*"coordinate-studio"/);
+  assert.doesNotMatch(config, /\[app_proxy\][\s\S]*url\s*=\s*"\/api\/shopify\/storefront"/);
+  assert.match(config, /topics\s*=\s*\[[^\]]*"products\/update"[^\]]*"products\/delete"[^\]]*"app\/uninstalled"[^\]]*\]/s);
+  assert.match(config, /topics\s*=\s*\["orders\/paid"\][\s\S]*include_fields\s*=\s*\[[^\]]*"line_items"[^\]]*\]/s);
+  assert.match(config, /uri\s*=\s*"https:\/\/[^"]+\/api\/webhooks\/storefront\/shopify"/);
+  for (const appConfig of [config, productionConfig]) {
+    assert.match(appConfig, /compliance_topics\s*=\s*\[[^\]]*"customers\/data_request"[^\]]*"customers\/redact"[^\]]*"shop\/redact"[^\]]*\]/s);
+    assert.match(appConfig, /uri\s*=\s*"https:\/\/studio\.ourcoordinates\.com\/api\/webhooks\/storefront\/shopify\/compliance"/);
+    assert.doesNotMatch(appConfig, /read_customers|read_all_orders/);
+  }
+  assert.ok(
+    privacyRoute.indexOf("if (!await verifyShopifyWebhook") < privacyRoute.indexOf("const normalized = normalizeShopifyPrivacyRequest"),
+    "privacy webhook must verify HMAC before parsing the body",
+  );
+  assert.doesNotMatch(privacyRoute, /payload\s*:\s*rawBody/);
+  assert.match(privacyMigration, /ALTER TABLE "PrivacyRequest" ENABLE ROW LEVEL SECURITY/);
+  assert.match(privacyMigration, /REVOKE ALL PRIVILEGES ON TABLE "PrivacyRequest" FROM authenticated/);
+  assert.match(nextConfig, /incomingRequests:\s*\{\s*ignore:\s*\[\/\^\\\/shopify/);
+  assert.match(extensionConfig, /type\s*=\s*"theme"/);
+  assert.match(block, /"target":\s*"section"/);
+  assert.match(block, /"templates":\s*\["product"\]/);
+  assert.match(block, /data-coordinate-studio/);
+  assert.match(script, /cart\/add\.js/);
+  assert.ok(Buffer.byteLength(script, "utf8") <= 10_000, "theme JavaScript must remain within Shopify's asset limit");
+  assert.match(repository, /_coordinate_studio_design/);
+  assert.doesNotMatch(script, /unitPrice|priceCents|tenantId|customerEmail|analytics/i);
+});

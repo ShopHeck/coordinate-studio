@@ -1,0 +1,63 @@
+# Route map
+
+Legend: **Public** = anonymous; **Owner** = customer-owned/guest token; **Staff** = active tenant role; **Device** = provisioned kiosk.
+
+| Route | Access | Rendering | Purpose | Sprint |
+| --- | --- | --- | --- | --- |
+| `/` | Public | Static/cached | Brand promise and entry points | 1 shell |
+| `/products` | Public | Dynamic now; cache policy later | Browse active products | 2 functional |
+| `/products/[slug]` | Public | Dynamic availability | Product/variant detail | 2 functional |
+| `/design/new` | Public | Dynamic/no-store data | Product and location workflow | 2 functional |
+| `/design/[projectId]` | Guest/user owner | Dynamic shell + no-store API data | Template design, save, warning, approve, duplicate, claim, archive | 3 functional |
+| `/cart` | Owner | Dynamic/no-store API | Review/reprice items, change quantity, remove, resume/cancel pending checkout | 4 functional |
+| `/checkout` | Owner | Dynamic/no-store API | Collect email and create/reuse hosted Stripe Checkout | 4 functional |
+| `/order/[orderId]/confirmation` | Owner | Dynamic/no-store API | Poll webhook-verified payment/order status | 4 functional |
+| `/auth/sign-in` | Public | Dynamic | Supabase magic-link entry with safe return path | 3 functional when configured |
+| `/auth/callback` | Provider callback | Dynamic | Exchange one-time auth code and redirect safely | 3 functional when configured |
+| `/api/v1/storefront/shopify/install` | Signed standalone development launch | Dynamic/no-store | Verify install-style HMAC and preserve the shop through the current development sign-in | 6 functional; not public install target |
+| `/shopify` | Untrusted shell, then verified Shopify merchant | Raw embedded shell + static client | App Home identity bootstrap plus product search/import, per-variant calibration, render approval, readiness, and explicit publication | Shopify 8 functional; live Storage acceptance pending |
+| `/account` | Signed in | Dynamic | Customer overview | 1 shell |
+| `/account/designs` | Signed in | Dynamic | Tenant-scoped claimed designs | 3 functional |
+| `/account/orders` | Signed in | Dynamic | Tenant-scoped owned order history/status | 4 functional |
+| `/dashboard` | Staff | Dynamic | Tenant production metrics and priority jobs | 5 functional |
+| `/dashboard/orders` | Staff | Dynamic/paginated | Webhook-verified orders with production context | 5 functional |
+| `/dashboard/orders/[orderId]` | Staff | Dynamic | Review immutable snapshots, transition jobs, QC, exports, audit | 5 functional |
+| `/dashboard/production` | Operator+ | Dynamic/paginated | Production queue, Shopify paid-line review issues, and state changes | Shopify 10 functional |
+| `/dashboard/products` | Staff with `catalog:manage` | Dynamic/no-store | Standalone Shopify connection plus the shared import, per-variant calibration, approval, readiness, and publication workflow | Shopify 8 functional |
+| `/dashboard/privacy` | Owner/admin with `privacy:manage` | Dynamic/no-store | Hashed privacy request evidence, deadlines, review/legal-hold/completion state | Shopify 11 local |
+| `/dashboard/templates` | Owner/admin/designer | Dynamic | Versioned template administration | 1 shell, 6 functional |
+| `/dashboard/settings` | Owner/admin | Dynamic | Brand, staff, locations, production settings | 1 shell, 6 functional |
+| `/kiosk/[locationId]` | Device/Public session | Dynamic/no-store | Touch-first session | 1 shell, 7 functional |
+| `/privacy` | Public | Static legal content | Privacy notice and retention summary | Shopify 11 local |
+| `/terms` | Public | Static legal content | Service terms | Shopify 11 local |
+| `/support` | Public | Static support content | Contact, response targets, and safe support guidance | Shopify 11 local |
+| `/data-deletion` | Public | Static legal content | Access/deletion request instructions | Shopify 11 local |
+| `/api/v1/privacy/requests/[requestId]/export` | Owner/admin with `privacy:manage` | Dynamic/private download | Verified private compliance export artifact | Shopify 11 development-accepted |
+| `/api/internal/workers/privacy` | Vercel cron with server bearer | Dynamic/no-store | Durable export, media purge, and 90/180-day retention batch | Shopify 11 development-accepted |
+
+## Route boundary rules
+
+- Tenant resolution occurs before data access.
+- Account/dashboard/kiosk layouts provide only navigation/presentation; every server use case repeats authorization.
+- Dynamic IDs use opaque UUIDs, but unguessable IDs never replace ownership checks.
+- Guest confirmation/design access uses separate random tokens in secure cookies or one-time claims, not raw database IDs in query strings.
+- Map/canvas modules load only on routes that use them.
+- Interactive Mapbox code is dynamically imported only when its public token exists; manual entry is always present.
+- React Konva is dynamically imported only on the project designer; its canvas has a DOM text alternative and no authoritative state.
+- Supabase sessions are refreshed in `proxy.ts`; each protected read still validates identity and resource ownership server-side.
+- Commerce routes never accept tenant or price authority. Pending checkout disables cart mutation, and confirmation reflects only persisted webhook state.
+- Dashboard routes validate Supabase identity, active membership, and exact capability before every read or mutation. The browser never supplies tenant or role authority.
+- Privacy webhook routes verify HMAC before JSON parsing and persist no raw
+  body. The owner queue contains hashed references and safe counts only;
+  completion/legal-hold mutations require the current version and explicit
+  confirmation.
+- The internal worker authenticates before database access, derives tenants
+  server-side, and uses leased/idempotent PostgreSQL jobs. Privacy exports and
+  production files remain private Storage objects; deletions use Storage APIs.
+- Current standalone install-style requests are accepted only with a fresh verified Shopify HMAC. The shop query is navigation context only; the later OAuth approval and server-derived tenant membership remain authority. This route is not the public App Store install target.
+- For the public App Store target, `/shopify` replaces the standalone/manual install UI. It serves only an unauthenticated skeleton until App Bridge supplies a verified session token; token exchange and tenant bootstrap occur before merchant data or controls load. Later embedded sections remain client-routed beneath this boundary.
+- The theme app extension is versioned under `extensions/` rather than an application page route. It communicates only with public shop/product-bound design-session endpoints and Shopify cart APIs; it never receives merchant Admin API credentials.
+- `extensions/coordinate-studio/blocks/coordinate-studio.liquid` is enabled only on product templates. Its Shopify-CDN assets call the same-origin `/apps/coordinate-studio/*` app proxy, then use the locale-aware Shopify Ajax `cart/add.js` endpoint with the real variant ID and one opaque private design property.
+- The shopper block fails independently: unavailable/unpublished/expired service state leaves the merchant theme and ordinary product form functional.
+- Production downloads are application-authorized private responses, not public Storage URLs.
+- Route errors expose stable codes and safe messages; provider/database details stay in redacted logs.

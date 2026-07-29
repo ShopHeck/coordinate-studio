@@ -1,0 +1,190 @@
+{% liquid
+  assign current_variant = product.selected_or_first_available_variant
+  assign heading_id = 'coordinate-studio-heading-' | append: block.id
+%}
+
+<section
+  class="cs-personalizer"
+  data-coordinate-studio
+  data-product-id="{{ product.id }}"
+  data-variant-id="{{ current_variant.id }}"
+  data-proxy-path="/apps/coordinate-studio"
+  aria-labelledby="{{ heading_id }}"
+>
+  <header class="cs-personalizer__header">
+    <span class="cs-personalizer__mark" aria-hidden="true">⌖</span>
+    <div>
+      <p>{{ block.settings.eyebrow | escape }}</p>
+      <h2 id="{{ heading_id }}">{{ block.settings.heading | escape }}</h2>
+      <span>{{ block.settings.description | escape }}</span>
+    </div>
+  </header>
+
+  <div class="cs-personalizer__status" data-cs-status role="status" aria-live="polite">
+    <span class="cs-personalizer__loader" aria-hidden="true"></span>
+    Opening the design bench…
+  </div>
+
+  <div class="cs-personalizer__workspace" data-cs-workspace hidden>
+    <figure class="cs-personalizer__proof">
+      <div class="cs-personalizer__image-stage" data-cs-image-stage>
+        <img data-cs-product-image alt="" width="900" height="900" loading="lazy">
+        <div class="cs-personalizer__engraving" data-cs-engraving aria-hidden="true">
+          <span data-cs-preview-placeholder>Your coordinates appear here</span>
+        </div>
+      </div>
+      <figcaption>
+        <span>Approved product render</span>
+        <strong data-cs-variant-name>{{ current_variant.title | escape }}</strong>
+      </figcaption>
+    </figure>
+
+    <div class="cs-personalizer__controls">
+      <nav class="cs-personalizer__steps" aria-label="Personalization steps">
+        <span class="is-current" data-cs-step-indicator="1"><b>1</b> Place</span>
+        <span data-cs-step-indicator="2"><b>2</b> Style</span>
+        <span data-cs-step-indicator="3"><b>3</b> Approve</span>
+      </nav>
+
+      <section class="cs-personalizer__panel" data-cs-step="1">
+        <div class="cs-personalizer__panel-heading">
+          <small>Meaningful place</small>
+          <h3>Where did it happen?</h3>
+          <p>Search a place or enter the exact coordinates.</p>
+        </div>
+        <form class="cs-personalizer__search" data-cs-search>
+          <label for="cs-place-{{ block.id }}">Address, landmark, or place</label>
+          <div>
+            <input id="cs-place-{{ block.id }}" name="query" type="search" minlength="3" maxlength="160" autocomplete="off" placeholder="Brooklyn Botanic Garden">
+            <button type="submit">Find place</button>
+          </div>
+        </form>
+        <div class="cs-personalizer__results" data-cs-results hidden></div>
+        <details class="cs-personalizer__manual">
+          <summary>Enter coordinates manually</summary>
+          <div>
+            <label>Latitude<input data-cs-latitude type="number" min="-90" max="90" step="0.0000001" inputmode="decimal"></label>
+            <label>Longitude<input data-cs-longitude type="number" min="-180" max="180" step="0.0000001" inputmode="decimal"></label>
+          </div>
+        </details>
+        <button class="cs-personalizer__primary" type="button" data-cs-next="2" disabled>Choose a style</button>
+      </section>
+
+      <section class="cs-personalizer__panel" data-cs-step="2" hidden>
+        <div class="cs-personalizer__panel-heading">
+          <small>Engraving style</small>
+          <h3>Make the place yours.</h3>
+          <p>Choose a layout and add only the details that belong.</p>
+        </div>
+        <fieldset class="cs-personalizer__templates">
+          <legend>Template</legend>
+          <div data-cs-templates></div>
+        </fieldset>
+        <div class="cs-personalizer__fields">
+          <label data-cs-field="primaryText">Names or initials<input name="primaryText" maxlength="40" placeholder="M + A"></label>
+          <label data-cs-field="dateText">Date<input name="dateText" maxlength="30" placeholder="OCT 12 · 2022"></label>
+          <label data-cs-field="message">Short message<input name="message" maxlength="60" placeholder="Where our story began"></label>
+          <label>Coordinate style
+            <select name="coordinateFormat">
+              <option value="cardinal">Cardinal directions</option>
+              <option value="degrees_minutes_seconds">Degrees, minutes, seconds</option>
+              <option value="degrees_decimal_minutes">Degrees and decimal minutes</option>
+              <option value="decimal_degrees">Decimal degrees</option>
+              <option value="compact">Compact</option>
+              <option value="signed">Signed decimal</option>
+            </select>
+          </label>
+          <div class="cs-personalizer__field-pair">
+            <label>Typeface
+              <select name="fontFamily">
+                <option value="serif">Keepsake serif</option>
+                <option value="sans">Modern sans</option>
+                <option value="condensed">Workshop condensed</option>
+              </select>
+            </label>
+            <label>Text size
+              <select name="fontScale">
+                <option value="0.85">Small</option>
+                <option value="1" selected>Standard</option>
+                <option value="1.15">Large</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <p class="cs-personalizer__validation" data-cs-validation role="status" aria-live="polite"></p>
+        <div class="cs-personalizer__actions">
+          <button type="button" data-cs-back="1">Back</button>
+          <button class="cs-personalizer__primary" type="button" data-cs-next="3" disabled>Review design</button>
+        </div>
+      </section>
+
+      <section class="cs-personalizer__panel" data-cs-step="3" hidden>
+        <div class="cs-personalizer__panel-heading">
+          <small>Final proof</small>
+          <h3>Approve what will be made.</h3>
+          <p>The location and layout are frozen when you approve.</p>
+        </div>
+        <div class="cs-personalizer__summary">
+          <span><small>Place</small><strong data-cs-summary-place>—</strong></span>
+          <span><small>Coordinates</small><strong data-cs-summary-coordinates>—</strong></span>
+          <span><small>Layout</small><strong data-cs-summary-template>—</strong></span>
+        </div>
+        <fieldset class="cs-personalizer__confirmations">
+          <legend>Approval checklist</legend>
+          <label><input type="checkbox" data-cs-confirm="spelling"> I checked every name, date, and message.</label>
+          <label><input type="checkbox" data-cs-confirm="location"> The place and coordinates are correct.</label>
+          <label><input type="checkbox" data-cs-confirm="production"> I approve this design for engraving.</label>
+        </fieldset>
+        <p class="cs-personalizer__validation" data-cs-approval-message role="status" aria-live="polite"></p>
+        <div class="cs-personalizer__actions">
+          <button type="button" data-cs-back="2">Back</button>
+          <button class="cs-personalizer__primary" type="button" data-cs-approve disabled>Approve design</button>
+        </div>
+        <button class="cs-personalizer__cart" type="button" data-cs-cart hidden>Add personalized item to cart</button>
+      </section>
+    </div>
+  </div>
+
+  <div class="cs-personalizer__fallback" data-cs-fallback hidden>
+    <strong>Personalization is temporarily unavailable.</strong>
+    <p>You can still purchase this product without personalization using the store’s standard Add to cart button.</p>
+    <button type="button" data-cs-retry>Try personalization again</button>
+  </div>
+
+  <noscript>
+    <p class="cs-personalizer__noscript">Enable JavaScript to create a coordinate engraving. The ordinary product form remains available.</p>
+  </noscript>
+</section>
+
+{% schema %}
+{
+  "name": "Coordinate Studio",
+  "target": "section",
+  "enabled_on": {
+    "templates": ["product"]
+  },
+  "stylesheet": "coordinate-studio.css",
+  "javascript": "coordinate-studio.js",
+  "settings": [
+    {
+      "type": "text",
+      "id": "eyebrow",
+      "label": "Eyebrow",
+      "default": "Personal engraving"
+    },
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Turn a place into a keepsake."
+    },
+    {
+      "type": "textarea",
+      "id": "description",
+      "label": "Description",
+      "default": "Choose a meaningful location, shape the engraving, and approve the exact product preview."
+    }
+  ]
+}
+{% endschema %}
+

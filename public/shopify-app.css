@@ -1,0 +1,1127 @@
+:root {
+  color-scheme: light;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #f6f6f2;
+  color: #20221f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #f6f6f2;
+}
+
+button {
+  font: inherit;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.shopify-app-home {
+  min-height: 100vh;
+}
+
+.shopify-app-header {
+  min-height: 4rem;
+  padding: 0 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid #dfe1dc;
+  background: #fff;
+}
+
+.shopify-app-brand,
+.shopify-app-security {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.shopify-app-brand > span {
+  width: 2rem;
+  height: 2rem;
+  display: grid;
+  place-items: center;
+  border-radius: 0.5rem;
+  background: #242722;
+  color: #fff;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 0.8rem;
+}
+
+.shopify-app-brand strong {
+  font-size: 0.8rem;
+}
+
+.shopify-app-security {
+  color: #4e6857;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.shopify-app-security > span {
+  width: 1.25rem;
+  height: 1.25rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #e5eee8;
+}
+
+.shopify-app-content {
+  width: min(100% - 2rem, 1120px);
+  margin-inline: auto;
+  padding: clamp(2rem, 6vw, 4.5rem) 0 5rem;
+}
+
+.shopify-bootstrap-state {
+  min-height: 28rem;
+  padding: 3rem;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  text-align: center;
+  border: 1px solid #dfe1dc;
+  border-radius: 1.1rem;
+  background: #fff;
+  box-shadow: 0 18px 50px rgba(45, 51, 43, 0.05);
+}
+
+.shopify-loader {
+  width: 2rem;
+  height: 2rem;
+  border: 2px solid #dce3dd;
+  border-top-color: #4e6857;
+  border-radius: 50%;
+  animation: shopify-spin 900ms linear infinite;
+}
+
+.shopify-state-icon {
+  width: 2.25rem;
+  height: 2.25rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #f6e7e2;
+  color: #9a513e;
+  font-weight: 900;
+}
+
+.eyebrow {
+  margin: 1.2rem 0 0;
+  color: #6f766d;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+h1,
+h2 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 500;
+}
+
+.shopify-bootstrap-state h1 {
+  max-width: 720px;
+  margin: 0.45rem 0 0.75rem;
+  font-size: clamp(2.6rem, 6vw, 4.8rem);
+}
+
+.shopify-bootstrap-state > p:last-of-type {
+  max-width: 600px;
+  margin: 0;
+  color: #687067;
+  font-size: 0.8rem;
+  line-height: 1.65;
+}
+
+.shopify-button {
+  min-height: 44px;
+  margin-top: 1.5rem;
+  padding: 0.75rem 1rem;
+  border: 0;
+  border-radius: 0.55rem;
+  background: #242722;
+  color: #fff;
+  cursor: pointer;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.shopify-button:focus-visible {
+  outline: 3px solid #98b3a1;
+  outline-offset: 3px;
+}
+
+.shopify-loading-line {
+  width: min(100%, 360px);
+  height: 3px;
+  margin-top: 1.5rem;
+  overflow: hidden;
+  border-radius: 99px;
+  background: #e7e9e4;
+}
+
+.shopify-loading-line span {
+  width: 45%;
+  height: 100%;
+  display: block;
+  border-radius: inherit;
+  background: #799080;
+  animation: shopify-load 1.4s ease-in-out infinite alternate;
+}
+
+.shopify-app-intro {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 2rem;
+}
+
+.shopify-app-intro .eyebrow {
+  margin: 0;
+}
+
+.shopify-app-intro h1 {
+  max-width: 800px;
+  margin: 0.45rem 0 0.7rem;
+  font-size: clamp(3rem, 7vw, 5.6rem);
+  line-height: 0.95;
+}
+
+.shopify-app-intro p:last-child {
+  max-width: 680px;
+  margin: 0;
+  color: #687067;
+  font-size: 0.78rem;
+  line-height: 1.65;
+}
+
+.shopify-connection-pill {
+  min-height: 44px;
+  padding: 0.65rem 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border-radius: 99px;
+  background: #e5eee8;
+  color: #3c614a;
+  font-size: 0.64rem;
+  font-weight: 800;
+  text-transform: capitalize;
+}
+
+.shopify-context-grid {
+  margin-top: 2rem;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.7rem;
+}
+
+.shopify-context-grid article {
+  min-height: 8rem;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #dfe1dc;
+  border-radius: 0.85rem;
+  background: #fff;
+}
+
+.shopify-context-grid small,
+.shopify-onboarding li small {
+  color: #788076;
+  font-size: 0.57rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.shopify-context-grid strong {
+  margin-top: auto;
+  overflow: hidden;
+  font-size: 0.82rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shopify-context-grid span {
+  margin-top: 0.25rem;
+  overflow: hidden;
+  color: #687067;
+  font-size: 0.62rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shopify-billing {
+  margin-top: 1.2rem;
+  padding: clamp(1.2rem, 4vw, 2rem);
+  display: grid;
+  grid-template-columns: minmax(240px, 1.2fr) minmax(320px, 1fr) auto;
+  gap: 1.25rem;
+  align-items: center;
+  border: 1px solid #c9d5ce;
+  border-radius: 1rem;
+  background: #eef4f0;
+}
+
+.shopify-billing .eyebrow {
+  margin: 0;
+}
+
+.shopify-billing h2 {
+  margin: 0.35rem 0;
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+}
+
+.shopify-billing > div > p:last-child {
+  margin: 0;
+  color: #5c6e63;
+  font-size: 0.66rem;
+  line-height: 1.55;
+}
+
+.shopify-billing-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.shopify-billing-metrics article {
+  min-height: 6.5rem;
+  padding: 0.8rem;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #d1ddd5;
+  border-radius: 0.7rem;
+  background: #fff;
+}
+
+.shopify-billing-metrics small {
+  color: #788076;
+  font-size: 0.55rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.shopify-billing-metrics strong {
+  margin-top: auto;
+  font-size: 0.8rem;
+}
+
+.shopify-billing-metrics span {
+  margin-top: 0.2rem;
+  color: #66756c;
+  font-size: 0.58rem;
+}
+
+.shopify-billing-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+
+.shopify-billing-actions .shopify-theme-link,
+.shopify-billing-actions .shopify-button {
+  margin-top: 0;
+  justify-content: center;
+}
+
+.shopify-button.is-secondary {
+  border: 1px solid #aebbb3;
+  background: #fff;
+  color: #29312c;
+}
+
+.shopify-theme-link {
+  min-height: 44px;
+  width: fit-content;
+  margin-top: .65rem;
+  padding: .65rem .8rem;
+  display: inline-flex;
+  align-items: center;
+  border-radius: .5rem;
+  background: #25302e;
+  color: #fff;
+  font-size: .62rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.shopify-theme-link:focus-visible {
+  outline: 3px solid rgba(173,138,78,.38);
+  outline-offset: 3px;
+}
+
+.shopify-onboarding {
+  margin-top: 1.2rem;
+  padding: clamp(1.2rem, 4vw, 2rem);
+  border: 1px solid #dfe1dc;
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.shopify-onboarding > div .eyebrow {
+  margin: 0;
+}
+
+.shopify-onboarding > div h2 {
+  max-width: 760px;
+  margin: 0.4rem 0 0;
+  font-size: clamp(2rem, 4vw, 3.2rem);
+}
+
+.shopify-onboarding ol {
+  margin: 2rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shopify-onboarding li {
+  min-height: 6rem;
+  padding: 0.8rem 0;
+  display: grid;
+  grid-template-columns: 3rem 1fr;
+  gap: 1rem;
+  border-top: 1px solid #e7e8e4;
+}
+
+.shopify-onboarding li > span {
+  width: 2.7rem;
+  height: 2.7rem;
+  display: grid;
+  place-items: center;
+  border-radius: 0.7rem;
+  background: #f0f1ed;
+  color: #737a71;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.shopify-onboarding li.is-complete > span {
+  background: #e5eee8;
+  color: #3c614a;
+}
+
+.shopify-onboarding li.is-current > span {
+  background: #253036;
+  color: #e2bd73;
+  box-shadow: 0 0 0 4px rgba(226, 189, 115, 0.13);
+}
+
+.shopify-onboarding li div {
+  display: grid;
+  grid-template-columns: 6rem 1fr 1.2fr;
+  gap: 1rem;
+  align-items: center;
+}
+
+.shopify-onboarding li strong {
+  font-size: 0.76rem;
+}
+
+.shopify-onboarding li p {
+  margin: 0;
+  color: #687067;
+  font-size: 0.66rem;
+  line-height: 1.55;
+}
+
+.shopify-product-studio {
+  margin-top: 1.2rem;
+  overflow: hidden;
+  border: 1px solid #cfd5d2;
+  border-radius: 1rem;
+  background: #e9edeb;
+}
+
+.shopify-product-studio > header {
+  padding: clamp(1.2rem, 4vw, 2rem);
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5rem;
+  background: #253036;
+  color: #eef1ef;
+}
+
+.shopify-product-studio > header .eyebrow {
+  margin: 0;
+  color: #e2bd73;
+}
+
+.shopify-product-studio > header h2 {
+  margin: 0.4rem 0;
+  font-size: clamp(2rem, 4vw, 3.2rem);
+}
+
+.shopify-product-studio > header p:last-child {
+  max-width: 720px;
+  margin: 0;
+  color: #bcc6c3;
+  font-size: 0.7rem;
+  line-height: 1.6;
+}
+
+.shopify-studio-status {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0.7rem 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 99px;
+  color: #d9dfdc;
+  font-size: 0.62rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.shopify-product-search {
+  padding: 1rem;
+  border-bottom: 1px solid #d5dad7;
+  background: #fff;
+}
+
+.shopify-product-search > label {
+  display: block;
+  margin-bottom: 0.4rem;
+  color: #64706d;
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.shopify-product-search > div {
+  max-width: 760px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem;
+}
+
+.shopify-product-search input,
+.shopify-field input,
+.shopify-field select,
+.shopify-field textarea,
+.shopify-geometry-fields input {
+  min-height: 44px;
+  padding: 0.65rem;
+  border: 1px solid #cfd5d2;
+  border-radius: 0.5rem;
+  background: #fff;
+  color: #202724;
+}
+
+.shopify-product-search .shopify-button,
+.shopify-calibration-actions .shopify-button,
+.shopify-calibration-product > header .shopify-button,
+.shopify-import-bar .shopify-button {
+  margin-top: 0;
+}
+
+.shopify-studio-message {
+  margin: 1rem 1rem 0;
+  padding: 0.8rem;
+  border: 1px solid #dac69a;
+  border-radius: 0.6rem;
+  background: #fff6dc;
+  color: #6b532c;
+  font-size: 0.67rem;
+}
+
+.shopify-studio-message.is-error {
+  border-color: #deb7ab;
+  background: #faeae5;
+  color: #843f30;
+}
+
+.shopify-source-grid {
+  padding: 1rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+
+.shopify-source-card {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #d2d8d4;
+  border-radius: 0.75rem;
+  background: #fff;
+  cursor: pointer;
+}
+
+.shopify-source-card.is-selected {
+  border-color: #a47739;
+  box-shadow: inset 0 0 0 1px #a47739;
+}
+
+.shopify-source-card > input {
+  position: absolute;
+  z-index: 2;
+  top: 0.65rem;
+  left: 0.65rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: #9d7238;
+}
+
+.shopify-source-image {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #dfe4e1;
+}
+
+.shopify-source-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.shopify-source-image em {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 99px;
+  background: rgba(226, 239, 230, 0.94);
+  color: #315b48;
+  font-size: 0.56rem;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.shopify-image-placeholder {
+  color: #7d8985;
+  font-size: 0.62rem;
+}
+
+.shopify-source-copy {
+  min-height: 6.5rem;
+  padding: 0.8rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.shopify-source-copy small,
+.shopify-calibration-card header small,
+.shopify-calibration-product > header small {
+  color: #98703a;
+  font-size: 0.55rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.shopify-source-copy strong {
+  margin: 0.3rem 0 auto;
+  overflow: hidden;
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shopify-source-copy > span {
+  color: #6f7975;
+  font-size: 0.6rem;
+}
+
+.shopify-import-bar {
+  margin: 0 1rem 1rem;
+  padding: 0.8rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border: 1px solid #cfd5d2;
+  border-radius: 0.7rem;
+  background: #fff;
+}
+
+.shopify-import-bar > span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.shopify-import-bar strong {
+  font-size: 0.7rem;
+}
+
+.shopify-import-bar small {
+  color: #6f7975;
+  font-size: 0.58rem;
+}
+
+.shopify-studio-empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 2rem;
+  border: 1px dashed #bdc7c2;
+  border-radius: 0.7rem;
+  background: #f7faf8;
+  color: #6f7975;
+  text-align: center;
+  font-size: 0.7rem;
+}
+
+.shopify-calibration-workspace {
+  padding: 0 1rem 1rem;
+  display: grid;
+  gap: 0.8rem;
+}
+
+.shopify-calibration-product {
+  overflow: hidden;
+  border: 1px solid #cfd5d2;
+  border-radius: 0.8rem;
+  background: #f8faf8;
+}
+
+.shopify-calibration-product > header,
+.shopify-calibration-card > header {
+  padding: 0.9rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid #dce1de;
+  background: #fff;
+}
+
+.shopify-calibration-product h3 {
+  margin: 0.25rem 0 0;
+  font-size: 1.8rem;
+}
+
+.shopify-readiness-gates {
+  padding: 0.7rem 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  border-bottom: 1px solid #dce1de;
+  background: #eef2ef;
+}
+
+.shopify-readiness-gates span {
+  min-height: 2rem;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid #d8d0c1;
+  border-radius: 0.45rem;
+  background: #fff9e9;
+  color: #705a35;
+  font-size: 0.56rem;
+}
+
+.shopify-readiness-gates span.is-ready {
+  border-color: #cbd9cf;
+  background: #f2f8f4;
+  color: #315b48;
+}
+
+.shopify-calibration-list {
+  padding: 0.7rem;
+  display: grid;
+  gap: 0.7rem;
+}
+
+.shopify-calibration-card {
+  overflow: hidden;
+  border: 1px solid #d5dad7;
+  border-radius: 0.7rem;
+  background: #fff;
+}
+
+.shopify-calibration-card h4 {
+  margin: 0.2rem 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.45rem;
+  font-weight: 500;
+}
+
+.shopify-calibration-card header p {
+  margin: 0;
+  color: #6f7975;
+  font-size: 0.6rem;
+}
+
+.shopify-calibration-state {
+  min-height: 2.1rem;
+  padding: 0 0.65rem;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 99px;
+  background: #f1e7d6;
+  color: #72562d;
+  font-size: 0.58rem;
+  font-weight: 800;
+}
+
+.shopify-calibration-state.is-ready {
+  background: #e2ece5;
+  color: #315b48;
+}
+
+.shopify-calibration-blocked {
+  margin: 0;
+  padding: 1rem;
+  color: #843f30;
+  font-size: 0.66rem;
+}
+
+.shopify-calibration-body {
+  display: grid;
+  grid-template-columns: minmax(330px, 0.9fr) minmax(430px, 1.1fr);
+  align-items: start;
+}
+
+.shopify-calibration-preview {
+  position: sticky;
+  top: 1rem;
+  padding: 1rem;
+  background: #253036;
+  color: #c0cbc7;
+}
+
+.shopify-calibration-stage {
+  position: relative;
+  overflow: hidden;
+  min-height: 280px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 0.5rem;
+  background-color: #182125;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.shopify-calibration-stage > img {
+  width: 100%;
+  height: 100%;
+}
+
+.shopify-calibration-stage > img.is-contain {
+  object-fit: contain;
+}
+
+.shopify-calibration-stage > img.is-cover {
+  object-fit: cover;
+}
+
+.shopify-registration {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e2bd73;
+  background: rgba(24, 30, 30, 0.22);
+  color: #f6d694;
+  box-shadow: 0 0 20px rgba(226, 189, 115, 0.18);
+  transform-origin: center;
+}
+
+.shopify-registration::before,
+.shopify-registration::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border: solid #e2bd73;
+}
+
+.shopify-registration::before {
+  border-width: 1px 0;
+}
+
+.shopify-registration::after {
+  border-width: 0 1px;
+}
+
+.shopify-registration span {
+  overflow: hidden;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(0.4rem, 0.9vw, 0.7rem);
+  white-space: nowrap;
+}
+
+.shopify-calibration-preview > small {
+  display: block;
+  margin-top: 0.7rem;
+  color: #9aa8a4;
+  font-size: 0.55rem;
+}
+
+.shopify-calibration-form {
+  padding: 1rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.7rem;
+  background: #f7f9f7;
+}
+
+.shopify-field {
+  display: grid;
+  gap: 0.3rem;
+  color: #53615d;
+  font-size: 0.59rem;
+  font-weight: 750;
+}
+
+.shopify-field textarea {
+  min-height: 88px;
+  resize: vertical;
+}
+
+.shopify-geometry-fields,
+.shopify-registration-fields,
+.shopify-template-fields {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0.8rem;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  border: 1px solid #d8ddda;
+  border-radius: 0.6rem;
+  background: #fff;
+}
+
+.shopify-geometry-fields legend,
+.shopify-registration-fields legend,
+.shopify-template-fields legend {
+  padding: 0 0.3rem;
+  color: #53615d;
+  font-size: 0.58rem;
+  font-weight: 850;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.shopify-registration-fields {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.shopify-registration-fields input[type="range"] {
+  width: 100%;
+  min-height: 44px;
+  accent-color: #a47739;
+}
+
+.shopify-template-fields {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.shopify-template-fields label {
+  min-height: 44px;
+  padding: 0.55rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid #d9ddda;
+  border-radius: 0.45rem;
+  color: #3c4945;
+  font-size: 0.6rem;
+  cursor: pointer;
+}
+
+.shopify-template-fields label:has(input:checked) {
+  border-color: #a47739;
+  background: #fff9ed;
+}
+
+.shopify-template-fields input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: #9d7238;
+}
+
+.shopify-notes {
+  grid-column: 1 / -1;
+}
+
+.shopify-calibration-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.shopify-button.is-secondary {
+  border: 1px solid #aeb8b3;
+  background: #fff;
+  color: #25302d;
+}
+
+@keyframes shopify-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes shopify-load {
+  from { transform: translateX(-15%); }
+  to { transform: translateX(145%); }
+}
+
+@media (max-width: 900px) {
+  .shopify-billing {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .shopify-billing-actions {
+    grid-column: 1 / -1;
+    flex-direction: row;
+  }
+
+  .shopify-source-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .shopify-calibration-body {
+    grid-template-columns: 1fr;
+  }
+
+  .shopify-calibration-preview {
+    position: relative;
+    top: auto;
+  }
+
+  .shopify-registration-fields {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .shopify-context-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .shopify-onboarding li div {
+    grid-template-columns: 5rem 1fr;
+  }
+
+  .shopify-onboarding li p {
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 620px) {
+  .shopify-billing,
+  .shopify-billing-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .shopify-billing-actions {
+    grid-column: 1;
+    flex-direction: column;
+  }
+
+  .shopify-product-studio > header,
+  .shopify-calibration-product > header,
+  .shopify-calibration-card > header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .shopify-studio-status,
+  .shopify-calibration-product > header .shopify-button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .shopify-product-search > div,
+  .shopify-source-grid,
+  .shopify-calibration-form,
+  .shopify-geometry-fields,
+  .shopify-registration-fields,
+  .shopify-template-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .shopify-import-bar,
+  .shopify-calibration-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .shopify-calibration-stage {
+    min-height: 220px;
+  }
+
+  .shopify-field,
+  .shopify-geometry-fields,
+  .shopify-registration-fields,
+  .shopify-template-fields,
+  .shopify-notes,
+  .shopify-calibration-actions {
+    grid-column: 1;
+  }
+
+  .shopify-app-header {
+    padding-inline: 0.8rem;
+  }
+
+  .shopify-app-security {
+    font-size: 0;
+  }
+
+  .shopify-app-content {
+    width: min(100% - 1rem, 1120px);
+    padding-top: 1rem;
+  }
+
+  .shopify-bootstrap-state {
+    min-height: 24rem;
+    padding: 1.2rem;
+  }
+
+  .shopify-app-intro {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .shopify-context-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .shopify-context-grid article {
+    min-height: 6.5rem;
+  }
+
+  .shopify-onboarding li {
+    grid-template-columns: 2.7rem 1fr;
+    gap: 0.7rem;
+  }
+
+  .shopify-onboarding li div {
+    grid-template-columns: 1fr;
+    gap: 0.3rem;
+  }
+
+  .shopify-onboarding li p {
+    grid-column: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

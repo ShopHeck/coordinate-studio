@@ -1,0 +1,36 @@
+# Learn more about configuring your app at https://shopify.dev/docs/apps/tools/cli/configuration
+
+client_id = "03e1c500613fa8a5f61e16512ef2345e"
+application_url = "https://studio.ourcoordinates.com/shopify"
+embedded = true
+name = "Coordinate Studio"
+
+[access_scopes]
+# Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
+scopes = "read_products,read_orders,write_app_proxy"
+optional_scopes = [ ]
+use_legacy_install_flow = false
+
+[app_proxy]
+url = "https://studio.ourcoordinates.com/api/shopify/storefront"
+prefix = "apps"
+subpath = "coordinate-studio"
+
+[auth]
+redirect_urls = [ ]
+
+[webhooks]
+api_version = "2026-07"
+
+[[webhooks.subscriptions]]
+compliance_topics = ["customers/data_request", "customers/redact", "shop/redact"]
+uri = "https://studio.ourcoordinates.com/api/webhooks/storefront/shopify/compliance"
+
+[[webhooks.subscriptions]]
+topics = ["products/update", "products/delete", "app/uninstalled"]
+uri = "https://studio.ourcoordinates.com/api/webhooks/storefront/shopify"
+
+[[webhooks.subscriptions]]
+topics = ["orders/paid"]
+uri = "https://studio.ourcoordinates.com/api/webhooks/storefront/shopify"
+include_fields = ["id", "admin_graphql_api_id", "name", "currency", "current_subtotal_price", "current_total_price", "financial_status", "processed_at", "line_items"]

@@ -1,0 +1,48 @@
+import { productionErrorResponse, productionResponseHeaders } from "@/lib/application/production-errors";
+import { getPublicCatalog } from "@/lib/db/catalog-repository";
+import {
+  auditProductionFileDownload,
+  getReadyProductionFile,
+} from "@/lib/db/production-repository";
+import { sha256Hex } from "@/lib/domain/production/checksum";
+import {
+  ProductionStorageError,
+  supabaseProductionFileStore,
+} from "@/lib/integrations/storage/production-files";
+import { resolveStaffActor } from "@/lib/security/staff-access";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(_request: Request, context: { params: Promise<{ fileId: string }> }) {
+  try {
+    const { fileId } = await context.params;
+    const catalog = await getPublicCatalog();
+    const actor = await resolveStaffActor(catalog.tenant.id, "export:generate");
+    const file = await getReadyProductionFile(actor.tenantId, fileId);
+    const bytes = await supabaseProductionFileStore.download({ bucket: file.storageBucket, path: file.storagePath });
+    if (bytes.byteLength !== file.byteSize || await sha256Hex(bytes) !== file.checksumSha256) {
+      throw new ProductionStorageError("PRODUCTION_STORAGE_UNAVAILABLE");
+    }
+    await auditProductionFileDownload({ tenantId: actor.tenantId, fileId: file.id, actorUserId: actor.userId });
+    const filename = `${file.productionJob.order.number}-production-v${file.version}.svg`
+      .replace(/[^a-z0-9._-]+/gi, "-")
+      .slice(0, 120);
+    const body = new Uint8Array(bytes.byteLength);
+    body.set(bytes);
+    return new Response(body.buffer, {
+      headers: {
+        ...productionResponseHeaders,
+        "content-type": "image/svg+xml; charset=utf-8",
+        "content-disposition": `attachment; filename="${filename}"`,
+      },
+    });
+  } catch (error) {
+    if (error instanceof ProductionStorageError) {
+      return Response.json(
+        { error: { code: error.code, message: "The private production file is unavailable." } },
+        { status: 502, headers: productionResponseHeaders },
+      );
+    }
+    return productionErrorResponse(error);
+  }
+}

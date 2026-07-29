@@ -1,0 +1,173 @@
+# API and server-action boundaries
+
+## Conventions
+
+- Browser-facing JSON uses `/api/v1`; provider callbacks use `/api/webhooks`.
+- Prefer server actions for same-origin authenticated form mutations that do not need a public API contract.
+- Inputs are parsed with Zod and return stable error codes.
+- Every protected operation receives server-derived actor/tenant context.
+- Mutation requests carry an idempotency key where retries can duplicate effects and `expectedVersion` where concurrent edits can collide.
+- Success uses `{ data, meta? }`; errors use `{ error: { code, message, fields?, requestId? } }`.
+- Sensitive resources return 404 for inaccessible IDs when revealing existence is unnecessary.
+
+## Public/application HTTP contracts
+
+| Method and path | Auth | Use case | Status after Sprint 5 |
+| --- | --- | --- | --- |
+| `GET /api/health` | Public | Liveness/config readiness | Implemented |
+| `GET /api/v1/catalog/products` | Public + server tenant | Active catalog | Implemented persistent repository + labeled development fallback |
+| `GET /api/v1/locations/search?q=&lat=&lng=` | Public, rate-limit pending | Normalized Mapbox search | Implemented; optional proximity |
+| `GET /api/v1/locations/reverse?lat=&lng=` | Public, rate-limit pending | Normalized Mapbox reverse geocode | Implemented |
+| `POST /api/v1/design-projects` | Guest | Validate/create project | Implemented with opaque session cookie |
+| `GET /api/v1/design-projects/:id` | Guest owner | Resume stored draft | Implemented; inaccessible IDs return 404 |
+| `PATCH /api/v1/design-projects/:id` | Guest/user owner | Versioned location update | Implemented; stale writes return 409 |
+| `DELETE /api/v1/design-projects/:id` | Guest/user owner | Versioned archive | Implemented; ordered designs cannot be archived |
+| `PATCH /api/v1/design-projects/:id/design` | Guest/user owner | Save validated personalization and canonical geometry | Implemented; approved/archived projects are locked |
+| `POST /api/v1/design-projects/:id/approve` | Guest/user owner | Recompute geometry and freeze a confirmed version | Implemented; all confirmations must be literal `true` |
+| `POST /api/v1/design-projects/:id/duplicate` | Guest/user owner | Copy saved project into a new editable aggregate | Implemented; approval metadata is never copied |
+| `POST /api/v1/design-projects/:id/claim` | Supabase user + matching guest session | Transfer guest ownership | Implemented; explicit action and audit record |
+| `GET /api/v1/auth/session` | Optional Supabase session | Return non-sensitive auth readiness/identity summary | Implemented; no-store |
+| `GET /api/v1/cart` | Guest/user owner | Load or create the actor's active/pending cart | Implemented; account access claims/merges its guest cart |
+| `POST /api/v1/cart/items` | Guest/user owner | Add one owned approved design at current server price | Implemented; no client price or tenant field accepted |
+| `PATCH /api/v1/cart/items/:itemId` | Owner | Versioned quantity change and reprice | Implemented; active carts only |
+| `DELETE /api/v1/cart/items/:itemId` | Owner | Versioned removal | Implemented; active carts only |
+| `POST /api/v1/checkout-sessions` | Owner | Prepare immutable order/payment and create/reuse Stripe Checkout | Implemented; UUID idempotency key required |
+| `POST /api/v1/checkout-sessions/cancel` | Owner | Expire provider session and recover cart | Implemented; order/payment become cancelled/failed |
+| `GET /api/v1/orders/:orderId` | Guest/account owner | Poll verified order/payment state | Implemented; inaccessible IDs return 404 |
+| `GET /api/v1/production/jobs` | Active tenant staff with `production:read` | Tenant production queue | Implemented; server-derived tenant and capability |
+| `GET /api/v1/production/jobs/:jobId` | Active tenant staff with `production:read` | Immutable order/job review | Implemented; inaccessible IDs return 404 |
+| `PATCH /api/v1/production/jobs/:jobId/status` | Active tenant staff with `production:manage` | Expected-version state transition | Implemented; state machine is server authority |
+| `POST /api/v1/production/jobs/:jobId/qc` | Active tenant staff with `production:manage` | Required QC pass/fail | Implemented; pass requires every check |
+| `GET /api/v1/production/orders/:orderId` | Active tenant staff with `order:read` | Paid order, snapshots, jobs, and audit | Implemented; tenant scoped |
+| `POST /api/v1/production/exports` | Active tenant staff with `export:generate` | Generate/store versioned SVG from job snapshot | Implemented; job ID/version/idempotency only |
+| `GET /api/v1/production/files/:fileId/download` | Active tenant staff with `export:generate` | Authorized private file delivery | Implemented; checksum/size verified and audited |
+| `POST /api/v1/storefront/shopify/connect` | Owner/admin + trusted tenant | Begin signed standalone Shopify OAuth flow for permanent shop domain | Implemented development path; not public install target |
+| `GET /api/v1/storefront/shopify/install` | Fresh Shopify-signed request | Verify install-style HMAC and hand the tester into the standalone tenant-protected flow | Implemented development path; not public install target |
+| `GET /api/v1/storefront/shopify/callback` | Shopify callback + bound staff session | Verify HMAC/state, exchange expiring token, encrypt credentials | Implemented development path; requires Shopify credentials |
+| `POST /api/v1/shopify/session/bootstrap` | Shopify App Bridge session token | Verify Shopify user/shop, exchange minimum token, resolve tenant/owner/connection without browser tenant input | Shopify 7 development-accepted: bootstrap/reload, uninstall/reinstall, fresh credential, and two-store isolation pass |
+| `GET /api/v1/shopify/billing` | Shopify App Bridge session token | Return the tenant-scoped cached Partner API subscription projection, server-owned entitlements, and committed export usage | Development-accepted; no provider mutation |
+| `POST /api/v1/shopify/billing` | Shopify App Bridge session token | Resolve the trusted shop/tenant, query `activeSubscription` through the Partner API, reject unknown or mismatched plan/shop state, and persist only an allowlisted projection | Development-accepted; Partner API client and real plan acceptance remain external |
+| `POST /api/shopify/storefront/session` | Fresh verified Shopify app-proxy signature | Resolve the permanent shop and published Shopify product/variant links; create a short-lived opaque design session | Shopify 9 implemented |
+| `POST /api/shopify/storefront/places` | Verified app proxy + design-session token | Search Mapbox only after the shop/product/variant-bound session is reauthorized | Shopify 9 implemented |
+| `POST /api/shopify/storefront/preview` | Verified app proxy + design-session token | Recompute template geometry against the currently approved immutable media/profile | Shopify 9 implemented |
+| `POST /api/shopify/storefront/approve` | Verified app proxy + design-session token + literal confirmations | Freeze the immutable Shopify-bound design and return only an opaque cart reference plus real variant ID | Shopify 9 implemented |
+| `GET /api/v1/storefront/products` | Owner/admin + trusted tenant | List normalized Shopify products available for explicit selection | Implemented |
+| `POST /api/v1/storefront/imports` | Owner/admin + trusted tenant | Run idempotent selected-product draft import and immutable media mirror | Implemented |
+| `GET /api/v1/storefront/imports/:syncRunId` | Owner/admin + trusted tenant | Read tenant-scoped sync progress and reviewable errors | Implemented |
+| `GET /api/v1/storefront/calibration` | Staff with `catalog:manage`; App Bridge or Supabase session | Load tenant-scoped imported variants, ready media, materials, templates, profiles, and computed publication gates | Shopify 8 implemented |
+| `PATCH /api/v1/storefront/render-profiles/:variantId` | Staff with `catalog:manage`; trusted tenant | Save expected-version material, geometry, templates, immutable asset, and bounded transform; published edits return the product to draft | Shopify 8 implemented |
+| `POST /api/v1/storefront/render-profiles/:variantId/approve` | Staff with `catalog:manage`; trusted tenant | Recompute every calibration gate and approve the exact version/asset | Shopify 8 implemented |
+| `PATCH /api/v1/storefront/products/:productId/publication` | Staff with `catalog:manage`; trusted tenant | Explicit publish/unpublish; publish recomputes all active-variant gates server-side | Shopify 8 implemented |
+| `POST /api/webhooks/storefront/shopify` | Verified Shopify signature and permanent shop domain | Deduplicate product lifecycle, uninstall, and minimal paid-order events; derive tenant from the verified connection | Implemented; live paid-order delivery still requires Shopify approval/reinstall |
+| `POST /api/webhooks/storefront/shopify/compliance` | Verified Shopify signature + matched server-side shop connection | Deduplicate mandatory data request/redaction topics, revoke credentials/identities, and enqueue private export/media-purge work with a 30-day deadline | Development-accepted; staging/real delivery remains |
+| `GET /api/v1/privacy/requests` | Owner/admin with `privacy:manage` | List tenant-scoped request status, deadlines, counts, and non-PII evidence | Implemented locally |
+| `PATCH /api/v1/privacy/requests/:requestId` | Owner/admin with `privacy:manage` | Versioned export/erasure confirmation, dated legal hold, or reopen | Implemented locally; literal confirmation required |
+| `GET /api/v1/privacy/requests/:requestId/export` | Owner/admin with `privacy:manage` | Download an unexpired private JSON export after byte-length/SHA-256 verification | Implemented and development-accepted |
+| `GET /api/internal/workers/privacy` | `CRON_SECRET` bearer only | Schedule tenant retention work, reclaim/lease durable jobs, and process a bounded batch | Implemented; production secret/schedule acceptance pending |
+| `POST /api/webhooks/storefront/shopify` (`orders/paid`) | Verified Shopify signature | Build a non-identifying order projection and idempotently create production jobs from opaque design references; invalid/cross-shop bindings enter review | Shopify 10 implemented and hosted-database accepted |
+
+The public App Store target retires manual shop-domain entry and pre-OAuth Coordinate Studio sign-in from the install path. `/shopify` and the session bootstrap implement that target boundary. Existing standalone endpoints remain development-only until the embedded flow passes live acceptance, then should be disabled for the production Shopify configuration.
+
+The internal privacy worker never accepts a tenant, job type, object path,
+retention cutoff, or privacy-request scope from the caller. The authenticated
+route schedules server-derived tenant jobs; persisted payloads contain only
+internal IDs and a schema version. Storage deletion occurs through provider
+adapters before metadata deletion, so a database retry can safely repeat a
+missing-object delete.
+
+Production endpoints fail closed when Supabase identity or active tenant membership is absent. No endpoint accepts tenant, staff role, order status, production status, price, approved snapshot, SVG content, storage path, checksum, or byte size as authoritative browser input.
+
+Shopify app-proxy routes are mounted at the storefront path `/apps/coordinate-studio/*`. Shopify signs the decoded, grouped, sorted query parameters with the shared app secret; the server verifies that signature and a five-minute freshness window before using the permanent `shop` domain. The POST body never supplies shop or tenant authority. Every later request also presents the short-lived random session token in the JSON body because app proxies strip cookies.
+
+## Stripe webhook
+
+`POST /api/webhooks/stripe` must:
+
+1. Read raw body.
+2. Verify `stripe-signature` with the endpoint secret.
+3. Insert the unique provider event before side effects.
+4. Reduce supported event types transactionally.
+5. Return 2xx only when processed or already processed.
+6. Leave unsupported but valid events recorded with an explicit ignored disposition.
+
+Sprint 4 implements this contract. Supported Checkout events are normalized before persistence; the stored payload is a PII-free internal summary. The reducer validates test/live mode, internal metadata, Checkout session ID, amount, currency, and payment state. A successful signed event is the only authority that marks payment/order success. Definite failures restore the cart; later failure events cannot regress a successful payment.
+
+## Application interfaces
+
+```ts
+interface TenantResolver {
+  resolve(input: { host: string; userId?: string; kioskCredential?: string }): Promise<TenantContext>;
+}
+
+interface PlaceSearchProvider {
+  search(query: string, options: { proximity?: [number, number]; signal?: AbortSignal }): Promise<PlaceResult[]>;
+  reverse(latitude: number, longitude: number): Promise<PlaceResult | null>;
+}
+
+interface PaymentGateway {
+  createCheckout(input: CreateCheckoutGatewayInput): Promise<CheckoutGatewayResult>;
+  expireCheckoutSession(providerSessionId: string): Promise<void>;
+}
+
+interface ProductionExporter {
+  generate(snapshot: ApprovedDesignSnapshot, target: ExportTarget): Promise<GeneratedFile>;
+}
+
+interface StorefrontCatalogProvider {
+  authorize(input: StorefrontAuthorizationInput): Promise<StorefrontAuthorizationResult>;
+  listProducts(input: StorefrontProductQuery): Promise<StorefrontProductPage>;
+  getProducts(input: StorefrontProductSelection): Promise<NormalizedStorefrontProduct[]>;
+  verifyWebhook(input: StorefrontWebhookInput): Promise<VerifiedStorefrontEvent>;
+}
+```
+
+Interfaces live with the application/domain consumer; Stripe/Mapbox/Supabase implementations live under `lib/integrations`.
+
+## Sprint 2 guest-project contract
+
+- `tenantId` is not accepted by the browser schema. The repository receives the tenant resolved from `PUBLIC_TENANT_SLUG` on the server.
+- The cookie contains a 256-bit random token; PostgreSQL stores only its HMAC-SHA-256 hash and expiry.
+- Reads and writes scope by project ID, tenant ID, guest session ID, and non-deleted state.
+- Mutations return `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`.
+- Updates require `expectedVersion`; the database update predicate performs the concurrency check atomically.
+- Mapbox responses are normalized before reaching the browser. Missing Mapbox configuration yields an honest 503 while manual coordinates remain usable.
+
+## Sprint 3 design and identity contract
+
+- Browser personalization is a request, not production authority. The server loads the tenant-scoped template and product engraving area, validates the strict fields, and rebuilds the document in deterministic millimeter space.
+- Save replaces normalized `DesignElement` rows and marks a project ready only when the canonical document fits the safe area.
+- Approval requires optimistic `expectedVersion` plus three explicit customer confirmations. It recomputes geometry, increments the project version, stores an immutable approval snapshot, locks the live project, and writes `DESIGN_APPROVED` to the audit log.
+- A client with unsaved preview edits cannot invoke approval or duplicate through the UI; the server still approves only the last saved version.
+- Claiming requires both a server-validated Supabase user and the original opaque guest session. It clears guest ownership for that project and writes `DESIGN_CLAIMED`.
+- Supabase session cookies are refreshed by `proxy.ts`; authorization always uses `auth.getUser()` rather than trusting a decoded browser token.
+
+## Sprint 4 commerce contract
+
+- Cart/order cookies contain separate random opaque tokens; only HMAC hashes are persisted. Authentication may claim/merge a matching guest cart, but never transfers unrelated ownership.
+- The browser submits only project identity, quantity, email, fulfillment choice, idempotency key, and expected version. Tenant, eligibility, currency, unit price, subtotal, and total are server-derived.
+- Checkout creation transactionally revalidates approved snapshots and current catalog pricing, creates one pending order/payment, copies the immutable snapshot to each order item, and moves the cart to `CHECKOUT_PENDING`.
+- A stable provider idempotency key is derived from the internal payment ID. Ambiguous provider failures keep the aggregate pending for a safe retry; definite failures recover it.
+- The success return page polls owner-scoped application state. Query parameters and Stripe redirects never mark an order paid.
+
+## Sprint 5 production contract
+
+- A successful verified payment reducer idempotently creates one production job per paid order item and advances the order to `READY_FOR_PRODUCTION`; replay cannot duplicate jobs or regress later order state.
+- Staff authorization validates the Supabase user with `auth.getUser()`, synchronizes the application identity, loads an active membership for the server-resolved tenant, and checks an exact capability. User metadata is never role authority.
+- Production reads include the trusted tenant ID in repository predicates. Mutations additionally require the current job version and a domain-allowed transition.
+- The export use case loads and validates the immutable `OrderItem.designSnapshot`; it never accepts a live canvas, browser SVG, or editable project as production input.
+- SVG bytes are allowlist-built, SHA-256 hashed, and stored once at a server-built tenant/job/version path. Repeated idempotency returns the same database record.
+- Downloads repeat tenant/capability checks, load from private Storage using a server-only credential, verify byte length and checksum, and write an audit record.
+- QC pass requires all checks; QC failure requires an operator reason. Completion occurs only from `PASSED`.
+
+## Rate-limit dimensions
+
+- Search: anonymous IP hash + tenant, then user/device when known
+- Guest token: token hash + IP hash, strict failure budget
+- Design save: guest/user + project
+- Checkout: cart + actor + tenant
+- Export: tenant + operator + job
+- Webhook: provider endpoint plus signature verification; no generic browser CSRF assumptions
+
+## Logging and analytics
+
+Allowed: request ID, route, method, status, latency, tenant ID, actor ID, aggregate opaque ID, provider event type/ID, error code. Forbidden: raw address/coordinates, email/phone, guest tokens, cookies, authorization headers, webhook secret/signature, full provider payload, canvas text, SVG bytes.

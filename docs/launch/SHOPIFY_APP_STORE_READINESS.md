@@ -1,0 +1,126 @@
+# Shopify App Store readiness matrix
+
+**Audit date:** 2026-07-29  
+**Target:** Public Shopify App Store distribution  
+**Verdict:** Not submission-ready. The Partner-owned public app, permanent production origin, embedded merchant setup, storefront buyer loop, real test checkout, and paid-order production handoff now work. Shopify billing, mandatory compliance handling, merchant-facing privacy/terms/support surfaces, abuse/operations hardening, listing content/assets, and the remaining review attestations still block submission.
+
+## Status key
+
+- **Implemented:** Working code and repository evidence exist.
+- **Partial:** Useful foundation exists, but the App Store acceptance path is incomplete.
+- **Missing:** Required code or product behavior does not exist.
+- **External:** Partner account, legal, listing, production service, or Shopify review work must be completed outside this repository.
+
+## Executive position
+
+| Area | Current position | Submission blocker |
+| --- | --- | --- |
+| Core design and production engine | Implemented foundation | No |
+| Shopify catalog connection | Implemented foundation | No |
+| Shopify-compliant installation and embedded admin | Implemented production foundation | No — Partner-owned public app and dedicated review store pass |
+| Self-service merchant tenancy | Implemented development foundation | No |
+| Product calibration and publication | Implemented development foundation | No — Sprint 8 accepted; shopper/paid-order surfaces are tracked below |
+| Shopify storefront personalization block | Implemented and live-tested | No |
+| Shopify cart, checkout, and paid-order loop | Implemented and live-tested | No |
+| Shopify merchant billing | Missing | **Yes** |
+| Compliance and protected customer data | Missing | **Yes** |
+| Production operations and launch hardening | Partial | **Yes** |
+| App listing and review package | External/missing | **Yes** |
+
+## Detailed matrix
+
+### A. Install, identity, and tenancy
+
+| ID | Requirement | Status | Evidence / gap | Exit evidence |
+| --- | --- | --- | --- | --- |
+| A1 | Public distribution model selected | Implemented/external evidence | Public distribution was deliberately selected for Partner organization `Shop Heck LLC`; the separate merchant-owned staging app remains untouched | Complete |
+| A2 | Install initiated only from Shopify | Partial | Signed install entry exists, but `/dashboard/products` still offers manual shop-domain initiation | Public install has no manual shop input and starts only from Shopify-owned surfaces |
+| A3 | Authentication occurs before app UI | Implemented | `/shopify` serves an untrusted skeleton and loads merchant data only after verified App Bridge bootstrap; the dedicated review store reaches its verified production workspace without a separate login or domain entry | Complete for review path |
+| A4 | Embedded Shopify Admin experience | Implemented | The Partner-owned app loads from `studio.ourcoordinates.com` inside the dedicated review store and authenticated embedded product-studio calls pass | Keep monitoring Shopify's automated embedded checks |
+| A5 | Shopify-managed scopes and token exchange | Implemented | Released production configuration and fresh public-app installation grant exactly `read_products`, `read_orders`, and `write_app_proxy` | Complete for current feature set |
+| A6 | Self-service tenant bootstrap | Implemented | Two verified live shops each create/resolve one isolated tenant, active business-owner membership, merchant identity, and encrypted active connection | Reconfirm with production-like configuration |
+| A7 | Reinstall and uninstall lifecycle | Implemented | Corrected CLI-managed `coordinate-studio-3` delivered `app/uninstalled`; processing disconnected the connection and cleared credential/scopes, then reinstall reused the eligible tenant only after fresh token exchange | Reconfirm against stable staging and monitor delivery |
+| A8 | Cross-shop isolation | Implemented | Two live dev shops resolve distinct tenants; signed production actor checks permit own connections and deny cross-tenant reads. Both shops used the same account owner, so a second-user repetition remains desirable hardening | Repeat with a second real staff user before broad launch |
+
+### B. Merchant product setup
+
+| ID | Requirement | Status | Evidence / gap | Exit evidence |
+| --- | --- | --- | --- | --- |
+| B1 | GraphQL product import | Implemented | Shopify GraphQL adapter, mixed-media-safe picker, selected idempotent import, normalization, and live ready-asset retry pass | Reconfirm on stable staging and reconciliation worker |
+| B2 | Immutable 1:1 source media | Implemented for review product | The same mirrored Shopify source and approved render profile drive setup, storefront approval, immutable paid-order snapshot, and queued production job | Recalibrate against a physically measured launch product before merchant beta |
+| B3 | Render calibration administration | Implemented | Embedded and dashboard UIs plus save/approve routes support source asset, material, templates, mm geometry, safe margins, bounded transform, notes, optimistic versions, and approval audit; live approval passes | Reconfirm a physically measured product on stable staging |
+| B4 | Production geometry and template mapping | Implemented | Server validates tenant-owned materials/templates, physical geometry, usable safe area, and every active variant before approval/publication | Prove one physically measured product on staging and production sample |
+| B5 | Catalog publication controls | Implemented | Explicit publish/unpublish recomputes readiness; imports/webhooks never publish, edits return active products to draft, and live publish/unpublish passes | Reconfirm on stable staging |
+| B6 | Theme-editor activation guidance | Implemented | Embedded setup exposes the verified-shop deep link; the review-store product template has the app block enabled | Complete |
+
+### C. Shopify storefront and commerce loop
+
+| ID | Requirement | Status | Evidence / gap | Exit evidence |
+| --- | --- | --- | --- | --- |
+| C1 | Theme app extension | Implemented | Released with production app version `coordinate-studio-production-1`; enabled and saved in the review-store product template | Complete for review path |
+| C2 | Shopper personalization on merchant product pages | Implemented | The review product launches the signed-proxy designer against the exact approved asset/profile; a manual-coordinate design was approved on the live storefront | Complete for review path |
+| C3 | Safe public design session | Partial | Short-lived hashed session is bound to verified shop/product/variant and revalidates publication; Sprint 11 rate limiting/live cross-shop evidence remain | Public session is shop/product scoped, rate limited, and rejects cross-shop references |
+| C4 | Shopify cart integration | Implemented | The approved review design entered the real Shopify cart on the correct variant with the opaque private reference and non-sensitive approved label | Complete |
+| C5 | Shopify checkout remains authority | Implemented | Shopify's test gateway completed the real development-store checkout; Coordinate Studio never set price, payment, customer, or fulfillment authority | Complete |
+| C6 | Paid-order webhook | Implemented | Shopify monitoring records one successful `orders/paid` delivery and zero failures; the live database records the minimal projection | Continue monitoring and alerting in Sprint 11 |
+| C7 | Immutable Shopify order snapshot | Implemented | Paid lines resolve and freeze the exact approved schema-v2 design/media/render/store/product/variant binding in `OrderItem.designSnapshot` | Hosted acceptance passes valid, unknown, malformed, and cross-store cases |
+| C8 | Production job creation | Implemented for ingestion | The real Shopify test checkout produced exactly one immutable item and one queued production job with zero review issues; hosted replay tests remain green | Complete the operator export/QC repetition before submission |
+| C9 | Cancellation/refund policy | Partial | Paid snapshots and completed history are append-only; late paid events cannot reactivate cancelled work. Cancellation/refund subscriptions remain intentionally absent until their review reducers exist | Tested cancellation/refund reducers flag active work and never erase completed history |
+
+### D. Billing and entitlements
+
+| ID | Requirement | Status | Evidence / gap | Exit evidence |
+| --- | --- | --- | --- | --- |
+| D1 | Shopify App Pricing plans | External/missing | Starter, Studio, and Scale handles are defined in code, but plans/prices/welcome links are not yet configured in Shopify | Trial and launch plans configured in Shopify and tested on development store |
+| D2 | Active subscription synchronization | Implemented/development | Partner API `activeSubscription` adapter, tenant/shop binding, safe projection, RLS, and active/no-plan/unknown-plan tests pass in development | Configure the Partner client in staging, run real plan sync, then promote |
+| D3 | Upgrade/downgrade/cancel | Partial | Embedded plan link and return-triggered canonical refresh exist; no real plan lifecycle has run | Merchant changes plan without support or reinstall; proration/status verified |
+| D4 | Usage ledger | Partial/development | A Shopify-backed ready SVG creates at most one pending event; replay and RLS tests pass. App Events delivery worker is not implemented | Deliver a real no-charge App Event, reconcile Partner API usage, and prove retry/dead-letter handling |
+| D5 | Feature entitlement enforcement | Implemented/observe | Server-owned ceilings and publish/export gates exist; default remains `observe` so incomplete external billing cannot regress the live path | Real plans pass acceptance, then set production to `enforce` and prove denial/upgrade recovery |
+
+### E. Privacy, security, and operations
+
+| ID | Requirement | Status | Evidence / gap | Exit evidence |
+| --- | --- | --- | --- | --- |
+| E1 | Minimum Shopify scopes | Implemented | Config requests only `read_products`, `read_orders`, and `write_app_proxy`; no `read_all_orders`, customer, or order-write scope. Paid payload uses an explicit top-level field allowlist | Reinstalled development store reports the exact granted set |
+| E2 | Protected customer data request | Partial/external | Public distribution and the level 1 `Store management` purpose are selected; development access allowed the live order test. Shopify still marks the review request incomplete. Level 2 name/address/email/phone fields remain unrequested | Complete the truthful data-protection questionnaire only after retention, merchant agreements, consent, and policy controls exist |
+| E3 | Mandatory compliance webhooks | Partial/development-accepted | All three config-managed topics and a raw-body-HMAC, deduplicated, tenant-resolved handler exist. The hosted development flow passes valid, duplicate, invalid-HMAC, cross-shop, customer-redact, and shop-redact checks without retaining raw customer payload | Repeat on staging, release the Shopify version, and prove real Shopify delivery logs |
+| E4 | Shop/customer retention and erasure | Partial/development-accepted | Typed 30-day queue, hashed evidence, immediate credential/identity removal, versioned owner resolution, RLS/revocation, and an explicit retention matrix pass the development database flow. Merchant export, mirrored-media purge, 90/180-day runners, backup expiry, and legal review remain | Tested export/redaction/purge jobs with audit evidence and legal retention exceptions |
+| E5 | Token encryption | Implemented | AES-GCM credential envelopes and tenant/shop context exist | Rotation/reconnect runbook tested without credential exposure |
+| E6 | Rate limiting and abuse protection | Missing | Architecture mentions it; no implementation found | Install, public designer, imports, webhooks, and exports have tested dimensions/limits |
+| E7 | Content Security Policy / embedded framing | Partial | `/shopify` now sends no-store, frame-ancestor, referrer, and nosniff policy with an automated render assertion | Staging embedded/admin/storefront CSP tests pass and broader production CSP is finalized |
+| E8 | Logging, tracing, and alerting | Missing | Redacted logging rules documented; provider/error monitoring not wired | Alerts cover OAuth, billing, webhook lag/failure, import, order, export, and storage |
+| E9 | Durable background processing | Partial/development | PostgreSQL leases, bounded retries, dead letters, private compliance exports, media purge, and scheduled privacy retention pass development fixtures | Apply to staging/production, configure authenticated cron, add monitoring, then extend the queue to import/reconciliation/billing events |
+| E10 | Backup and recovery rehearsal | External/missing | Supabase is connected; no production recovery evidence | Restore drill, RPO/RTO, credential rotation, and webhook replay procedure recorded |
+| E11 | Secret delivery | Partial | Production Shopify credentials are synchronized in Vercel and the Infisical Production environment; the permanent deployment passes post-rotation HMAC and health checks | Add separately scoped staging/production machine identities and rotation rehearsal |
+
+### F. Listing, review, and launch operations
+
+| ID | Requirement | Status | Evidence / gap | Exit evidence |
+| --- | --- | --- | --- | --- |
+| F1 | Production domain and TLS | Implemented | `https://studio.ourcoordinates.com` is the stable Vercel production origin and is used by App Home, app proxy, redirects, and webhooks | Complete |
+| F2 | Privacy policy | Partial/local | `/privacy` and the editable operations/retention contract exist; policy is not counsel-approved or production-verified | Counsel-reviewed policy linked publicly and in listing |
+| F3 | Terms, support, and deletion contact | Partial/local | `/terms`, `/support`, and `/data-deletion` plus the support address/response targets exist locally | Deploy public URLs, verify monitored inbox/emergency contact, and obtain legal approval |
+| F4 | Accurate App Store listing | Partial | English is selected as the primary listing language; listing content is still empty | Copy matches only shipped functionality; pricing and Online Store requirement are accurate |
+| F5 | Listing assets | Partial | The branded 1200×1200 app icon is uploaded and Shopify marks configuration fixed; review-ready screenshots remain | Add unique UI screenshots without browser chrome or unshipped claims |
+| F6 | Reviewer instructions and screencast | Missing | No reviewer runbook/test store credentials package | Reviewer can install, configure one product, buy, and produce from a short deterministic script |
+| F7 | Accessibility/browser/mobile QA | Partial | App has accessibility rules and browser checks; Shopify block matrix is absent | Merchant and shopper paths pass keyboard, screen reader, mobile, and supported browsers |
+| F8 | Performance budget | Missing | No storefront-extension performance evidence | Extension loads only on enabled products and meets agreed JS/network/Core Web Vitals budget |
+| F9 | Automated pre-submission checks | External/in progress | Configuration and emergency-contact gates are cleared; capabilities are `embedded, online store`, and Shopify's common-error scan is running. Compliance code/config now exists locally but has not been released and accepted on Shopify | Shopify review-page checks and local Shopify self-review pass without waivers |
+| F10 | Controlled rollout/support readiness | Missing | No production beta or incident plan | Development-store pilot, then limited cohort, rollback/disable switch, and on-call owner exist |
+
+## Current reusable strengths
+
+Do not rebuild these areas while closing the launch gaps:
+
+- Tenant-scoped PostgreSQL/Prisma aggregates and authorization rules.
+- Selected Shopify product import through GraphQL Admin API.
+- Encrypted expiring tokens and raw-body webhook verification.
+- Immutable source media and versioned render-profile identifiers.
+- Guest design ownership, deterministic safe-area validation, and immutable approvals.
+- Server-priced direct commerce model as a reference for Shopify-authoritative pricing boundaries.
+- Idempotent production jobs, allowlist-built SVG, private storage, checksum verification, and QC state machine.
+- Existing unit/integration patterns for tenant denial, webhook replay, immutable snapshots, and SVG security.
+
+## Submission stop rule
+
+Do not submit while any **Yes** blocker in the executive position remains. Limited-visibility App Store listings go through the same review requirements as fully visible listings, so limited visibility is not a shortcut around these gates.

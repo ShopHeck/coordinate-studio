@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+.git
+.next
+.vinext
+.vinext-*-cache
+.wrangler
+.playwright-cli
+node_modules
+coverage
+dist
+generated
+output
+outputs
+work
+supabase/.temp

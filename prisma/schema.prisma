@@ -1,0 +1,1419 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum TenantStatus {
+  TRIAL
+  ACTIVE
+  PAST_DUE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum MembershipRole {
+  CUSTOMER
+  BUSINESS_OWNER
+  ADMINISTRATOR
+  DESIGNER
+  PRODUCTION_OPERATOR
+  KIOSK_DEVICE
+}
+
+enum MembershipStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum DesignStatus {
+  DRAFT
+  READY_FOR_APPROVAL
+  APPROVED
+  ORDERED
+  ARCHIVED
+}
+
+enum DesignElementType {
+  TEXT
+  ICON
+  DIVIDER
+  BORDER
+  COORDINATES
+}
+
+enum CoordinateFormat {
+  DECIMAL_DEGREES
+  DEGREES_DECIMAL_MINUTES
+  DEGREES_MINUTES_SECONDS
+  COMPACT
+  CARDINAL
+  SIGNED
+}
+
+enum CartStatus {
+  ACTIVE
+  CHECKOUT_PENDING
+  CONVERTED
+  ABANDONED
+  EXPIRED
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  PAID
+  AWAITING_APPROVAL
+  READY_FOR_PRODUCTION
+  IN_PRODUCTION
+  READY_FOR_PICKUP
+  SHIPPED
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  REQUIRES_ACTION
+  SUCCEEDED
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum FulfillmentMethod {
+  SHIPPING
+  PICKUP
+  KIOSK
+  PROVIDER_MANAGED
+}
+
+enum OrderSource {
+  DIRECT
+  SHOPIFY
+}
+
+enum StorefrontOrderIssueStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+enum StorefrontOrderIssueCode {
+  INVALID_DESIGN_REFERENCE
+  UNKNOWN_DESIGN_REFERENCE
+  WRONG_SHOP
+  DESIGN_BINDING_MISMATCH
+  SNAPSHOT_INVALID
+}
+
+enum ProductionJobStatus {
+  QUEUED
+  NEEDS_REVIEW
+  READY
+  ENGRAVING
+  QUALITY_CONTROL
+  PASSED
+  FAILED
+  COMPLETED
+  CANCELLED
+}
+
+enum ProductionFileFormat {
+  SVG
+  PDF
+  DXF
+  PNG_PROOF
+  MACHINE_SPECIFIC
+}
+
+enum ProductionFileStatus {
+  PENDING
+  READY
+  FAILED
+}
+
+enum InventoryStatus {
+  IN_STOCK
+  LOW_STOCK
+  OUT_OF_STOCK
+  DISCONTINUED
+}
+
+enum KioskSessionStatus {
+  ACTIVE
+  CHECKOUT
+  COMPLETED
+  TIMED_OUT
+  ABANDONED
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+  UNPAID
+  PAUSED
+}
+
+enum ShopifyAppSubscriptionStatus {
+  NO_ACTIVE_PLAN
+  TRIALING
+  ACTIVE
+  SYNC_ERROR
+}
+
+enum ShopifyUsageEventStatus {
+  PENDING
+  DELIVERED
+  RETRY_WAIT
+  DEAD_LETTER
+}
+
+enum StorefrontProvider {
+  SHOPIFY
+}
+
+enum StorefrontConnectionStatus {
+  ACTIVE
+  REAUTH_REQUIRED
+  DISCONNECTED
+  ERROR
+}
+
+enum StorefrontSyncStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  PARTIAL
+  FAILED
+}
+
+enum StorefrontLinkStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum StorefrontMediaStatus {
+  PENDING
+  READY
+  FAILED
+}
+
+enum ProductRenderProfileStatus {
+  DRAFT
+  APPROVED
+  SUPERSEDED
+}
+
+enum StorefrontDesignSessionStatus {
+  STARTED
+  APPROVED
+  EXPIRED
+}
+
+enum PrivacyRequestTopic {
+  CUSTOMERS_DATA_REQUEST
+  CUSTOMERS_REDACT
+  SHOP_REDACT
+}
+
+enum PrivacyRequestStatus {
+  RECEIVED
+  REVIEW_REQUIRED
+  COMPLETED
+  LEGAL_HOLD
+  FAILED
+}
+
+enum PrivacyRequestDisposition {
+  NO_MATCHING_DATA
+  MERCHANT_EXPORT_REQUIRED
+  MERCHANT_EXPORT_DELIVERED
+  REDACTED
+  SHOP_ERASURE_IN_PROGRESS
+  SHOP_REDACTED
+  LEGAL_RETENTION_REVIEW
+  FAILED
+}
+
+enum DurableJobType {
+  PRIVACY_EXPORT
+  STOREFRONT_MEDIA_PURGE
+  RETENTION_GUEST_DRAFTS
+  RETENTION_PRODUCTION_RECORDS
+  RETENTION_PRIVACY_EVIDENCE
+}
+
+enum DurableJobStatus {
+  QUEUED
+  RUNNING
+  RETRY_WAIT
+  SUCCEEDED
+  DEAD_LETTER
+}
+
+enum PrivacyArtifactStatus {
+  READY
+  DELETED
+}
+
+model User {
+  id                     String                       @id @default(uuid()) @db.Uuid
+  email                  String?                      @unique
+  displayName            String?
+  phone                  String?
+  avatarUrl              String?
+  locale                 String                       @default("en-US")
+  createdAt              DateTime                     @default(now())
+  updatedAt              DateTime                     @updatedAt
+  deletedAt              DateTime?
+  customerProfile        CustomerProfile?
+  tenantMemberships      TenantMembership[]
+  designProjects         DesignProject[]              @relation("DesignOwner")
+  savedLocations         SavedLocation[]
+  carts                  Cart[]
+  orders                 Order[]                      @relation("CustomerOrders")
+  assignedProductionJobs ProductionJob[]              @relation("AssignedOperator")
+  createdTemplates       DesignTemplate[]             @relation("TemplateCreator")
+  auditLogs              AuditLog[]                   @relation("AuditActor")
+  approvedRenderProfiles ProductRenderProfile[]       @relation("RenderProfileApprover")
+  shopifyIdentities      StorefrontMerchantIdentity[]
+
+  @@index([deletedAt])
+}
+
+model Tenant {
+  id                       String                       @id @default(uuid()) @db.Uuid
+  slug                     String                       @unique
+  name                     String
+  status                   TenantStatus                 @default(TRIAL)
+  logoUrl                  String?
+  customDomain             String?                      @unique
+  defaultCurrency          String                       @default("USD") @db.VarChar(3)
+  timezone                 String                       @default("America/New_York")
+  brandSettings            Json?
+  pickupSettings           Json?
+  shippingSettings         Json?
+  taxSettings              Json?
+  createdAt                DateTime                     @default(now())
+  updatedAt                DateTime                     @updatedAt
+  deletedAt                DateTime?
+  memberships              TenantMembership[]
+  storeLocations           StoreLocation[]
+  products                 Product[]
+  materials                Material[]
+  templates                DesignTemplate[]
+  designProjects           DesignProject[]
+  guestSessions            GuestSession[]
+  savedLocations           SavedLocation[]
+  carts                    Cart[]
+  orders                   Order[]
+  payments                 Payment[]
+  productionJobs           ProductionJob[]
+  productionFiles          ProductionFile[]
+  machineProfiles          MachineProfile[]
+  materialPresets          MaterialPreset[]
+  inventoryItems           InventoryItem[]
+  kioskSessions            KioskSession[]
+  auditLogs                AuditLog[]
+  subscriptions            Subscription[]
+  shopifyAppSubscriptions  ShopifyAppSubscription[]
+  shopifyUsageEvents       ShopifyUsageEvent[]
+  featureFlags             FeatureFlag[]
+  webhookEvents            WebhookEvent[]
+  storefrontConnections    StorefrontConnection[]
+  storefrontProductLinks   StorefrontProductLink[]
+  storefrontVariantLinks   StorefrontVariantLink[]
+  storefrontMediaAssets    StorefrontMediaAsset[]
+  storefrontSyncRuns       StorefrontSyncRun[]
+  productRenderProfiles    ProductRenderProfile[]
+  shopifyIdentities        StorefrontMerchantIdentity[]
+  storefrontDesignSessions StorefrontDesignSession[]
+  storefrontOrderIssues    StorefrontOrderIssue[]
+  privacyRequests          PrivacyRequest[]
+  durableJobs              DurableJob[]
+  privacyArtifacts         PrivacyArtifact[]
+  retainedOrderItems       RetainedOrderItemSummary[]
+  privacyRetentionMetrics  PrivacyRetentionMetric[]
+
+  @@index([status, deletedAt])
+}
+
+model TenantMembership {
+  id        String           @id @default(uuid()) @db.Uuid
+  tenantId  String           @db.Uuid
+  userId    String           @db.Uuid
+  role      MembershipRole
+  status    MembershipStatus @default(INVITED)
+  invitedAt DateTime         @default(now())
+  joinedAt  DateTime?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  tenant    Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId])
+  @@index([userId, status])
+  @@index([tenantId, role, status])
+}
+
+model StoreLocation {
+  id              String           @id @default(uuid()) @db.Uuid
+  tenantId        String           @db.Uuid
+  name            String
+  slug            String
+  externalCode    String?
+  address         Json?
+  timezone        String
+  phone           String?
+  isActive        Boolean          @default(true)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  inventoryItems  InventoryItem[]
+  kioskSessions   KioskSession[]
+  machineProfiles MachineProfile[]
+  pickupOrders    Order[]          @relation("PickupLocation")
+
+  @@unique([tenantId, slug])
+  @@index([tenantId, isActive])
+}
+
+model CustomerProfile {
+  id                     String    @id @default(uuid()) @db.Uuid
+  userId                 String    @unique @db.Uuid
+  defaultShippingAddress Json?
+  marketingConsentAt     DateTime?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+  user                   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Product {
+  id                       String                    @id @default(uuid()) @db.Uuid
+  tenantId                 String                    @db.Uuid
+  slug                     String
+  name                     String
+  sku                      String
+  description              String?
+  status                   ProductStatus             @default(DRAFT)
+  basePriceCents           Int
+  currency                 String                    @default("USD") @db.VarChar(3)
+  estimatedSetupSec        Int                       @default(0)
+  estimatedEngravingSec    Int                       @default(0)
+  metadata                 Json?
+  createdAt                DateTime                  @default(now())
+  updatedAt                DateTime                  @updatedAt
+  deletedAt                DateTime?
+  tenant                   Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  variants                 ProductVariant[]
+  mockups                  ProductMockup[]
+  engravingAreas           EngravingArea[]
+  templateProducts         TemplateProduct[]
+  storefrontLinks          StorefrontProductLink[]
+  storefrontMediaAssets    StorefrontMediaAsset[]
+  renderProfiles           ProductRenderProfile[]
+  storefrontDesignSessions StorefrontDesignSession[]
+
+  @@unique([tenantId, slug])
+  @@unique([tenantId, sku])
+  @@index([tenantId, status, deletedAt])
+}
+
+model ProductVariant {
+  id                       String                    @id @default(uuid()) @db.Uuid
+  productId                String                    @db.Uuid
+  materialId               String?                   @db.Uuid
+  sku                      String
+  name                     String
+  color                    String?
+  size                     String?
+  priceCents               Int
+  compareAtCents           Int?
+  isActive                 Boolean                   @default(true)
+  metadata                 Json?
+  createdAt                DateTime                  @default(now())
+  updatedAt                DateTime                  @updatedAt
+  product                  Product                   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  material                 Material?                 @relation(fields: [materialId], references: [id], onDelete: SetNull)
+  mockups                  ProductMockup[]
+  engravingAreas           EngravingArea[]
+  designProjects           DesignProject[]
+  cartItems                CartItem[]
+  orderItems               OrderItem[]
+  inventoryItems           InventoryItem[]
+  storefrontLinks          StorefrontVariantLink[]
+  storefrontMediaAssets    StorefrontMediaAsset[]
+  renderProfiles           ProductRenderProfile[]
+  storefrontDesignSessions StorefrontDesignSession[]
+
+  @@unique([productId, sku])
+  @@index([productId, isActive])
+  @@index([materialId])
+}
+
+model Material {
+  id              String           @id @default(uuid()) @db.Uuid
+  tenantId        String           @db.Uuid
+  name            String
+  code            String
+  description     String?
+  defaultSettings Json?
+  isActive        Boolean          @default(true)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  variants        ProductVariant[]
+  materialPresets MaterialPreset[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, isActive])
+}
+
+model ProductMockup {
+  id               String          @id @default(uuid()) @db.Uuid
+  productId        String          @db.Uuid
+  productVariantId String?         @db.Uuid
+  name             String
+  imageUrl         String
+  widthPx          Int?
+  heightPx         Int?
+  transform        Json
+  sortOrder        Int             @default(0)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  product          Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productVariant   ProductVariant? @relation(fields: [productVariantId], references: [id], onDelete: SetNull)
+
+  @@index([productId, sortOrder])
+  @@index([productVariantId])
+}
+
+model StorefrontConnection {
+  id                     String                     @id @default(uuid()) @db.Uuid
+  tenantId               String                     @db.Uuid
+  provider               StorefrontProvider         @default(SHOPIFY)
+  shopDomain             String
+  externalShopId         String?
+  displayName            String?
+  status                 StorefrontConnectionStatus @default(ACTIVE)
+  accessTokenCiphertext  String
+  refreshTokenCiphertext String?
+  tokenExpiresAt         DateTime?
+  refreshTokenExpiresAt  DateTime?
+  scopes                 String[]
+  apiVersion             String
+  syncPolicy             Json
+  version                Int                        @default(1)
+  lastSyncAt             DateTime?
+  lastWebhookAt          DateTime?
+  createdAt              DateTime                   @default(now())
+  updatedAt              DateTime                   @updatedAt
+  disconnectedAt         DateTime?
+  tenant                 Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  productLinks           StorefrontProductLink[]
+  variantLinks           StorefrontVariantLink[]
+  mediaAssets            StorefrontMediaAsset[]
+  syncRuns               StorefrontSyncRun[]
+  designSessions         StorefrontDesignSession[]
+  orders                 Order[]
+  privacyRequests        PrivacyRequest[]
+  durableJobs            DurableJob[]
+  appSubscription        ShopifyAppSubscription?
+  usageEvents            ShopifyUsageEvent[]
+
+  @@unique([tenantId, provider, shopDomain])
+  @@unique([provider, shopDomain])
+  @@index([tenantId, status])
+  @@index([provider, shopDomain, status])
+}
+
+model StorefrontMerchantIdentity {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @db.Uuid
+  userId         String   @db.Uuid
+  shopDomain     String
+  externalUserId String
+  accountOwner   Boolean  @default(false)
+  lastSeenAt     DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  tenant         Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([shopDomain, externalUserId])
+  @@unique([shopDomain, userId])
+  @@index([tenantId, lastSeenAt])
+  @@index([userId, lastSeenAt])
+}
+
+model StorefrontProductLink {
+  id                String               @id @default(uuid()) @db.Uuid
+  tenantId          String               @db.Uuid
+  connectionId      String               @db.Uuid
+  productId         String               @db.Uuid
+  externalProductId String
+  externalHandle    String?
+  status            StorefrontLinkStatus @default(ACTIVE)
+  externalUpdatedAt DateTime?
+  lastSyncedAt      DateTime             @default(now())
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+  tenant            Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  connection        StorefrontConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  product           Product              @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@unique([connectionId, externalProductId])
+  @@unique([connectionId, productId])
+  @@index([tenantId, status])
+  @@index([productId, status])
+}
+
+model StorefrontVariantLink {
+  id                String               @id @default(uuid()) @db.Uuid
+  tenantId          String               @db.Uuid
+  connectionId      String               @db.Uuid
+  productVariantId  String               @db.Uuid
+  externalVariantId String
+  status            StorefrontLinkStatus @default(ACTIVE)
+  externalUpdatedAt DateTime?
+  lastSyncedAt      DateTime             @default(now())
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+  tenant            Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  connection        StorefrontConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  productVariant    ProductVariant       @relation(fields: [productVariantId], references: [id], onDelete: Restrict)
+
+  @@unique([connectionId, externalVariantId])
+  @@unique([connectionId, productVariantId])
+  @@index([tenantId, status])
+  @@index([productVariantId, status])
+}
+
+model StorefrontMediaAsset {
+  id               String                 @id @default(uuid()) @db.Uuid
+  tenantId         String                 @db.Uuid
+  connectionId     String                 @db.Uuid
+  productId        String                 @db.Uuid
+  productVariantId String?                @db.Uuid
+  externalMediaId  String
+  sourceUrl        String
+  storagePath      String?
+  publicUrl        String?
+  checksum         String?
+  contentType      String?
+  widthPx          Int?
+  heightPx         Int?
+  altText          String?
+  version          Int                    @default(1)
+  status           StorefrontMediaStatus  @default(PENDING)
+  errorCode        String?
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+  tenant           Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  connection       StorefrontConnection   @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  product          Product                @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productVariant   ProductVariant?        @relation(fields: [productVariantId], references: [id], onDelete: SetNull)
+  renderProfiles   ProductRenderProfile[]
+
+  @@unique([connectionId, externalMediaId, version])
+  @@index([tenantId, productId, status])
+  @@index([productVariantId, status])
+  @@index([checksum])
+}
+
+model ProductRenderProfile {
+  id                     String                     @id @default(uuid()) @db.Uuid
+  tenantId               String                     @db.Uuid
+  productId              String                     @db.Uuid
+  productVariantId       String                     @db.Uuid
+  storefrontMediaAssetId String                     @db.Uuid
+  version                Int                        @default(1)
+  status                 ProductRenderProfileStatus @default(DRAFT)
+  transform              Json?
+  mask                   Json?
+  materialTreatment      Json?
+  calibrationNotes       String?
+  approvedByUserId       String?                    @db.Uuid
+  approvedAt             DateTime?
+  createdAt              DateTime                   @default(now())
+  updatedAt              DateTime                   @updatedAt
+  tenant                 Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  product                Product                    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productVariant         ProductVariant             @relation(fields: [productVariantId], references: [id], onDelete: Cascade)
+  storefrontMediaAsset   StorefrontMediaAsset       @relation(fields: [storefrontMediaAssetId], references: [id], onDelete: Restrict)
+  approvedBy             User?                      @relation("RenderProfileApprover", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([productVariantId, version])
+  @@index([tenantId, status])
+  @@index([storefrontMediaAssetId])
+  @@index([approvedByUserId, approvedAt])
+}
+
+model StorefrontSyncRun {
+  id             String               @id @default(uuid()) @db.Uuid
+  tenantId       String               @db.Uuid
+  connectionId   String               @db.Uuid
+  idempotencyKey String               @db.Uuid
+  status         StorefrontSyncStatus @default(QUEUED)
+  selection      Json
+  cursor         String?
+  importedCount  Int                  @default(0)
+  skippedCount   Int                  @default(0)
+  failedCount    Int                  @default(0)
+  errors         Json?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  tenant         Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  connection     StorefrontConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, status, createdAt])
+  @@index([connectionId, createdAt])
+}
+
+model StorefrontDesignSession {
+  id                String                        @id @default(uuid()) @db.Uuid
+  tenantId          String                        @db.Uuid
+  connectionId      String                        @db.Uuid
+  productId         String                        @db.Uuid
+  productVariantId  String                        @db.Uuid
+  designProjectId   String?                       @unique @db.Uuid
+  externalProductId String
+  externalVariantId String
+  accessTokenHash   String                        @unique @db.VarChar(64)
+  designReference   String?                       @unique @db.VarChar(80)
+  status            StorefrontDesignSessionStatus @default(STARTED)
+  expiresAt         DateTime
+  approvedAt        DateTime?
+  createdAt         DateTime                      @default(now())
+  updatedAt         DateTime                      @updatedAt
+  tenant            Tenant                        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  connection        StorefrontConnection          @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  product           Product                       @relation(fields: [productId], references: [id], onDelete: Restrict)
+  productVariant    ProductVariant                @relation(fields: [productVariantId], references: [id], onDelete: Restrict)
+  designProject     DesignProject?                @relation(fields: [designProjectId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, status, expiresAt])
+  @@index([connectionId, externalProductId, externalVariantId])
+  @@index([productVariantId, status])
+  @@index([designReference])
+}
+
+model EngravingArea {
+  id               String          @id @default(uuid()) @db.Uuid
+  productId        String          @db.Uuid
+  productVariantId String?         @db.Uuid
+  name             String          @default("Primary")
+  widthMm          Decimal         @db.Decimal(8, 3)
+  heightMm         Decimal         @db.Decimal(8, 3)
+  marginTopMm      Decimal         @db.Decimal(8, 3)
+  marginRightMm    Decimal         @db.Decimal(8, 3)
+  marginBottomMm   Decimal         @db.Decimal(8, 3)
+  marginLeftMm     Decimal         @db.Decimal(8, 3)
+  origin           String          @default("CENTER")
+  shape            Json?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  product          Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productVariant   ProductVariant? @relation(fields: [productVariantId], references: [id], onDelete: SetNull)
+
+  @@index([productId])
+  @@index([productVariantId])
+}
+
+model DesignTemplate {
+  id               String            @id @default(uuid()) @db.Uuid
+  tenantId         String            @db.Uuid
+  createdByUserId  String?           @db.Uuid
+  slug             String
+  name             String
+  description      String?
+  version          Int               @default(1)
+  status           ProductStatus     @default(DRAFT)
+  thumbnailUrl     String?
+  canvasDefinition Json
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  deletedAt        DateTime?
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdBy        User?             @relation("TemplateCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  templateProducts TemplateProduct[]
+  designProjects   DesignProject[]
+
+  @@unique([tenantId, slug, version])
+  @@index([tenantId, status, deletedAt])
+}
+
+model TemplateProduct {
+  templateId String         @db.Uuid
+  productId  String         @db.Uuid
+  sortOrder  Int            @default(0)
+  template   DesignTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  product    Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([templateId, productId])
+  @@index([productId, sortOrder])
+}
+
+model DesignProject {
+  id                      String                   @id @default(uuid()) @db.Uuid
+  tenantId                String                   @db.Uuid
+  ownerUserId             String?                  @db.Uuid
+  guestSessionId          String?                  @db.Uuid
+  productVariantId        String                   @db.Uuid
+  templateId              String?                  @db.Uuid
+  name                    String
+  status                  DesignStatus             @default(DRAFT)
+  coordinateFormat        CoordinateFormat         @default(CARDINAL)
+  latitude                Decimal                  @db.Decimal(10, 7)
+  longitude               Decimal                  @db.Decimal(10, 7)
+  formattedCoordinates    String
+  placeProvider           String?
+  placeProviderId         String?
+  placeLabel              String?
+  placeAddress            String?
+  canvasState             Json
+  version                 Int                      @default(1)
+  approvedAt              DateTime?
+  approvedVersion         Int?
+  approvedSnapshot        Json?
+  archivedAt              DateTime?
+  lastEditedAt            DateTime                 @default(now())
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
+  deletedAt               DateTime?
+  tenant                  Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  owner                   User?                    @relation("DesignOwner", fields: [ownerUserId], references: [id], onDelete: SetNull)
+  guestSession            GuestSession?            @relation(fields: [guestSessionId], references: [id], onDelete: SetNull)
+  productVariant          ProductVariant           @relation(fields: [productVariantId], references: [id])
+  template                DesignTemplate?          @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  elements                DesignElement[]
+  cartItems               CartItem[]
+  orderItems              OrderItem[]
+  storefrontDesignSession StorefrontDesignSession?
+
+  @@index([tenantId, status, updatedAt])
+  @@index([ownerUserId, deletedAt])
+  @@index([ownerUserId, status, updatedAt])
+  @@index([guestSessionId, deletedAt])
+  @@index([productVariantId])
+  @@index([templateId])
+}
+
+model GuestSession {
+  id         String          @id @default(uuid()) @db.Uuid
+  tenantId   String          @db.Uuid
+  tokenHash  String          @unique @db.VarChar(64)
+  expiresAt  DateTime
+  lastSeenAt DateTime        @default(now())
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+  tenant     Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  projects   DesignProject[]
+
+  @@index([tenantId, expiresAt])
+}
+
+model DesignElement {
+  id              String            @id @default(uuid()) @db.Uuid
+  designProjectId String            @db.Uuid
+  type            DesignElementType
+  name            String
+  content         String?
+  xMm             Decimal           @db.Decimal(8, 3)
+  yMm             Decimal           @db.Decimal(8, 3)
+  widthMm         Decimal?          @db.Decimal(8, 3)
+  heightMm        Decimal?          @db.Decimal(8, 3)
+  rotationDeg     Decimal           @default(0) @db.Decimal(7, 3)
+  zIndex          Int
+  isLocked        Boolean           @default(false)
+  style           Json
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  designProject   DesignProject     @relation(fields: [designProjectId], references: [id], onDelete: Cascade)
+
+  @@index([designProjectId, zIndex])
+}
+
+model SavedLocation {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @db.Uuid
+  userId       String   @db.Uuid
+  label        String
+  latitude     Decimal  @db.Decimal(10, 7)
+  longitude    Decimal  @db.Decimal(10, 7)
+  placeLabel   String?
+  placeAddress String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, userId, updatedAt])
+}
+
+model Cart {
+  id                String        @id @default(uuid()) @db.Uuid
+  tenantId          String        @db.Uuid
+  userId            String?       @db.Uuid
+  sessionTokenHash  String?       @unique
+  status            CartStatus    @default(ACTIVE)
+  currency          String        @default("USD") @db.VarChar(3)
+  version           Int           @default(1)
+  checkoutStartedAt DateTime?
+  expiresAt         DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  tenant            Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user              User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  items             CartItem[]
+  orders            Order[]
+  kioskSession      KioskSession?
+
+  @@index([tenantId, status, updatedAt])
+  @@index([userId, status])
+}
+
+model CartItem {
+  id               String         @id @default(uuid()) @db.Uuid
+  cartId           String         @db.Uuid
+  productVariantId String         @db.Uuid
+  designProjectId  String         @db.Uuid
+  quantity         Int            @default(1)
+  unitPriceCents   Int
+  priceSnapshot    Json
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  cart             Cart           @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  productVariant   ProductVariant @relation(fields: [productVariantId], references: [id])
+  designProject    DesignProject  @relation(fields: [designProjectId], references: [id])
+
+  @@unique([cartId, designProjectId])
+  @@index([productVariantId])
+}
+
+model Order {
+  id                     String                     @id @default(uuid()) @db.Uuid
+  tenantId               String                     @db.Uuid
+  cartId                 String?                    @db.Uuid
+  customerUserId         String?                    @db.Uuid
+  pickupLocationId       String?                    @db.Uuid
+  storefrontConnectionId String?                    @db.Uuid
+  source                 OrderSource                @default(DIRECT)
+  externalOrderId        String?
+  externalOrderLabel     String?
+  providerSnapshot       Json?
+  number                 String
+  guestAccessTokenHash   String?
+  status                 OrderStatus                @default(PENDING_PAYMENT)
+  paymentStatus          PaymentStatus              @default(PENDING)
+  fulfillmentMethod      FulfillmentMethod
+  currency               String                     @default("USD") @db.VarChar(3)
+  subtotalCents          Int
+  taxCents               Int                        @default(0)
+  shippingCents          Int                        @default(0)
+  discountCents          Int                        @default(0)
+  totalCents             Int
+  version                Int                        @default(1)
+  customerEmail          String?
+  customerName           String?
+  customerPhone          String?
+  shippingAddress        Json?
+  billingAddress         Json?
+  placedAt               DateTime?
+  completedAt            DateTime?
+  cancelledAt            DateTime?
+  retentionPurgedAt      DateTime?
+  createdAt              DateTime                   @default(now())
+  updatedAt              DateTime                   @updatedAt
+  tenant                 Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  cart                   Cart?                      @relation(fields: [cartId], references: [id], onDelete: SetNull)
+  customer               User?                      @relation("CustomerOrders", fields: [customerUserId], references: [id], onDelete: SetNull)
+  pickupLocation         StoreLocation?             @relation("PickupLocation", fields: [pickupLocationId], references: [id], onDelete: SetNull)
+  storefrontConnection   StorefrontConnection?      @relation(fields: [storefrontConnectionId], references: [id], onDelete: Restrict)
+  items                  OrderItem[]
+  payments               Payment[]
+  productionJobs         ProductionJob[]
+  storefrontIssues       StorefrontOrderIssue[]
+  retainedItemSummaries  RetainedOrderItemSummary[]
+
+  @@unique([tenantId, number])
+  @@unique([storefrontConnectionId, externalOrderId])
+  @@index([tenantId, status, createdAt])
+  @@index([tenantId, source, createdAt])
+  @@index([storefrontConnectionId, createdAt])
+  @@index([customerUserId, createdAt])
+  @@index([paymentStatus, createdAt])
+  @@index([guestAccessTokenHash, createdAt])
+  @@index([tenantId, retentionPurgedAt])
+}
+
+model OrderItem {
+  id                 String         @id @default(uuid()) @db.Uuid
+  orderId            String         @db.Uuid
+  productVariantId   String         @db.Uuid
+  designProjectId    String?        @db.Uuid
+  productName        String
+  sku                String
+  quantity           Int
+  unitPriceCents     Int
+  designSnapshot     Json
+  externalLineItemId String?
+  designReference    String?        @db.VarChar(80)
+  providerSnapshot   Json?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  order              Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productVariant     ProductVariant @relation(fields: [productVariantId], references: [id])
+  designProject      DesignProject? @relation(fields: [designProjectId], references: [id], onDelete: SetNull)
+  productionJob      ProductionJob?
+
+  @@unique([orderId, externalLineItemId])
+  @@index([orderId])
+  @@index([productVariantId])
+  @@index([designProjectId])
+  @@index([designReference])
+}
+
+model StorefrontOrderIssue {
+  id                 String                     @id @default(uuid()) @db.Uuid
+  tenantId           String                     @db.Uuid
+  orderId            String                     @db.Uuid
+  externalLineItemId String
+  externalProductId  String?
+  externalVariantId  String?
+  designReference    String?                    @db.VarChar(80)
+  code               StorefrontOrderIssueCode
+  status             StorefrontOrderIssueStatus @default(OPEN)
+  providerSnapshot   Json
+  resolvedAt         DateTime?
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+  tenant             Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  order              Order                      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, externalLineItemId])
+  @@index([tenantId, status, createdAt])
+  @@index([designReference])
+}
+
+model Payment {
+  id                     String        @id @default(uuid()) @db.Uuid
+  tenantId               String        @db.Uuid
+  orderId                String        @db.Uuid
+  provider               String        @default("stripe")
+  providerPaymentId      String?       @unique
+  providerSessionId      String?       @unique
+  checkoutIdempotencyKey String?       @unique
+  checkoutUrl            String?
+  expiresAt              DateTime?
+  status                 PaymentStatus @default(PENDING)
+  amountCents            Int
+  currency               String        @db.VarChar(3)
+  failureCode            String?
+  failureMessage         String?
+  providerPayload        Json?
+  version                Int           @default(1)
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+  tenant                 Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  order                  Order         @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, status, createdAt])
+  @@index([orderId])
+}
+
+model ProductionJob {
+  id                   String              @id @default(uuid()) @db.Uuid
+  tenantId             String              @db.Uuid
+  orderId              String              @db.Uuid
+  orderItemId          String              @unique @db.Uuid
+  assignedToUserId     String?             @db.Uuid
+  machineProfileId     String?             @db.Uuid
+  status               ProductionJobStatus @default(QUEUED)
+  version              Int                 @default(1)
+  estimatedDurationSec Int
+  actualDurationSec    Int?
+  internalNotes        String?
+  qcChecklist          Json?
+  qcFailureReason      String?
+  startedAt            DateTime?
+  qcCompletedAt        DateTime?
+  completedAt          DateTime?
+  lastTransitionAt     DateTime            @default(now())
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+  tenant               Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  order                Order               @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  orderItem            OrderItem           @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  assignedTo           User?               @relation("AssignedOperator", fields: [assignedToUserId], references: [id], onDelete: SetNull)
+  machineProfile       MachineProfile?     @relation(fields: [machineProfileId], references: [id], onDelete: SetNull)
+  productionFiles      ProductionFile[]
+
+  @@index([tenantId, status, createdAt])
+  @@index([orderId])
+  @@index([assignedToUserId, status])
+  @@index([machineProfileId])
+}
+
+model ProductionFile {
+  id                 String               @id @default(uuid()) @db.Uuid
+  tenantId           String               @db.Uuid
+  productionJobId    String               @db.Uuid
+  idempotencyKey     String               @unique @db.Uuid
+  format             ProductionFileFormat
+  status             ProductionFileStatus @default(PENDING)
+  version            Int
+  storageBucket      String               @default("production-exports")
+  storagePath        String
+  checksumSha256     String
+  byteSize           Int
+  metadata           Json?
+  storedAt           DateTime?
+  failedAt           DateTime?
+  failureCode        String?
+  createdAt          DateTime             @default(now())
+  tenant             Tenant               @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  productionJob      ProductionJob        @relation(fields: [productionJobId], references: [id], onDelete: Cascade)
+  shopifyUsageEvents ShopifyUsageEvent[]
+
+  @@unique([productionJobId, format, version])
+  @@index([productionJobId, status, createdAt])
+  @@index([tenantId, createdAt])
+}
+
+model ShopifyAppSubscription {
+  id                     String                       @id @default(uuid()) @db.Uuid
+  tenantId               String                       @db.Uuid
+  storefrontConnectionId String                       @unique @db.Uuid
+  externalAppId          String
+  externalShopId         String
+  status                 ShopifyAppSubscriptionStatus @default(NO_ACTIVE_PLAN)
+  planHandle             String?
+  billingPeriod          String?
+  cancelAtEndOfCycle     Boolean                      @default(false)
+  trialEndsAt            DateTime?
+  currentPeriodStart     DateTime?
+  currentPeriodEnd       DateTime?
+  planItems              Json?
+  pendingUpdate          Json?
+  legacySubscriptionId   String?
+  lastSyncAttemptAt      DateTime                     @default(now())
+  lastVerifiedAt         DateTime?
+  syncErrorCode          String?
+  version                Int                          @default(1)
+  createdAt              DateTime                     @default(now())
+  updatedAt              DateTime                     @updatedAt
+  tenant                 Tenant                       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  storefrontConnection   StorefrontConnection         @relation(fields: [storefrontConnectionId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, externalAppId, externalShopId])
+  @@index([tenantId, status, updatedAt])
+  @@index([externalAppId, externalShopId])
+}
+
+model ShopifyUsageEvent {
+  id                     String                  @id @default(uuid()) @db.Uuid
+  tenantId               String                  @db.Uuid
+  storefrontConnectionId String                  @db.Uuid
+  productionFileId       String                  @db.Uuid
+  meterHandle            String
+  quantity               Decimal                 @default(1) @db.Decimal(18, 6)
+  status                 ShopifyUsageEventStatus @default(PENDING)
+  idempotencyKey         String                  @unique @db.VarChar(180)
+  providerEventId        String?                 @unique
+  occurredAt             DateTime                @default(now())
+  availableAt            DateTime                @default(now())
+  attemptCount           Int                     @default(0)
+  maxAttempts            Int                     @default(8)
+  lastAttemptAt          DateTime?
+  deliveredAt            DateTime?
+  lastErrorCode          String?
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
+  tenant                 Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  storefrontConnection   StorefrontConnection    @relation(fields: [storefrontConnectionId], references: [id], onDelete: Restrict)
+  productionFile         ProductionFile          @relation(fields: [productionFileId], references: [id], onDelete: Restrict)
+
+  @@unique([productionFileId, meterHandle])
+  @@index([status, availableAt, createdAt])
+  @@index([tenantId, status, occurredAt])
+  @@index([storefrontConnectionId, occurredAt])
+}
+
+model MachineProfile {
+  id                 String           @id @default(uuid()) @db.Uuid
+  tenantId           String           @db.Uuid
+  storeLocationId    String?          @db.Uuid
+  name               String
+  manufacturer       String?
+  model              String?
+  exportCapabilities Json
+  isActive           Boolean          @default(true)
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  tenant             Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  storeLocation      StoreLocation?   @relation(fields: [storeLocationId], references: [id], onDelete: SetNull)
+  materialPresets    MaterialPreset[]
+  productionJobs     ProductionJob[]
+
+  @@unique([tenantId, name])
+  @@index([storeLocationId, isActive])
+}
+
+model MaterialPreset {
+  id               String         @id @default(uuid()) @db.Uuid
+  tenantId         String         @db.Uuid
+  machineProfileId String         @db.Uuid
+  materialId       String         @db.Uuid
+  name             String
+  settings         Json
+  isDefault        Boolean        @default(false)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  tenant           Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  machineProfile   MachineProfile @relation(fields: [machineProfileId], references: [id], onDelete: Cascade)
+  material         Material       @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@unique([machineProfileId, materialId, name])
+  @@index([tenantId, isDefault])
+}
+
+model InventoryItem {
+  id               String          @id @default(uuid()) @db.Uuid
+  tenantId         String          @db.Uuid
+  storeLocationId  String          @db.Uuid
+  productVariantId String          @db.Uuid
+  quantityOnHand   Int             @default(0)
+  quantityReserved Int             @default(0)
+  reorderPoint     Int             @default(0)
+  status           InventoryStatus @default(IN_STOCK)
+  updatedAt        DateTime        @updatedAt
+  createdAt        DateTime        @default(now())
+  tenant           Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  storeLocation    StoreLocation   @relation(fields: [storeLocationId], references: [id], onDelete: Cascade)
+  productVariant   ProductVariant  @relation(fields: [productVariantId], references: [id], onDelete: Cascade)
+
+  @@unique([storeLocationId, productVariantId])
+  @@index([tenantId, status])
+}
+
+model KioskSession {
+  id               String             @id @default(uuid()) @db.Uuid
+  tenantId         String             @db.Uuid
+  storeLocationId  String             @db.Uuid
+  cartId           String?            @unique @db.Uuid
+  deviceIdentifier String
+  status           KioskSessionStatus @default(ACTIVE)
+  pickupName       String?
+  pickupPhone      String?
+  lastActivityAt   DateTime           @default(now())
+  expiresAt        DateTime
+  completedAt      DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  tenant           Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  storeLocation    StoreLocation      @relation(fields: [storeLocationId], references: [id], onDelete: Cascade)
+  cart             Cart?              @relation(fields: [cartId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, status, lastActivityAt])
+  @@index([storeLocationId, deviceIdentifier])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @db.Uuid
+  actorUserId String?  @db.Uuid
+  action      String
+  entityType  String
+  entityId    String
+  requestId   String?
+  ipHash      String?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  actor       User?    @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, entityType, entityId, createdAt])
+  @@index([actorUserId, createdAt])
+}
+
+model Subscription {
+  id                     String             @id @default(uuid()) @db.Uuid
+  tenantId               String             @db.Uuid
+  providerCustomerId     String             @unique
+  providerSubscriptionId String             @unique
+  planKey                String
+  status                 SubscriptionStatus
+  currentPeriodStart     DateTime?
+  currentPeriodEnd       DateTime?
+  cancelAtPeriodEnd      Boolean            @default(false)
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+  tenant                 Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, status])
+}
+
+model FeatureFlag {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  key       String
+  enabled   Boolean  @default(false)
+  config    Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, key])
+}
+
+model WebhookEvent {
+  id             String          @id @default(uuid()) @db.Uuid
+  tenantId       String?         @db.Uuid
+  provider       String
+  externalId     String
+  eventType      String
+  payload        Json
+  processedAt    DateTime?
+  failedAt       DateTime?
+  error          String?
+  createdAt      DateTime        @default(now())
+  tenant         Tenant?         @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  privacyRequest PrivacyRequest?
+
+  @@unique([provider, externalId])
+  @@index([processedAt, createdAt])
+  @@index([tenantId, createdAt])
+}
+
+model PrivacyRequest {
+  id                      String                     @id @default(uuid()) @db.Uuid
+  tenantId                String                     @db.Uuid
+  storefrontConnectionId  String                     @db.Uuid
+  webhookEventId          String                     @unique @db.Uuid
+  provider                String                     @default("shopify")
+  topic                   PrivacyRequestTopic
+  status                  PrivacyRequestStatus       @default(RECEIVED)
+  disposition             PrivacyRequestDisposition?
+  providerRequestId       String?
+  subjectReferenceHash    String                     @db.VarChar(64)
+  resourceReferenceHashes String[]
+  requestedResourceCount  Int                        @default(0)
+  matchedOrderCount       Int                        @default(0)
+  redactedRecordCount     Int                        @default(0)
+  version                 Int                        @default(1)
+  dueAt                   DateTime
+  reviewAt                DateTime?
+  lastReviewedAt          DateTime?
+  completedAt             DateTime?
+  legalHoldReason         String?
+  evidence                Json
+  errorCode               String?
+  createdAt               DateTime                   @default(now())
+  updatedAt               DateTime                   @updatedAt
+  tenant                  Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  storefrontConnection    StorefrontConnection       @relation(fields: [storefrontConnectionId], references: [id], onDelete: Restrict)
+  webhookEvent            WebhookEvent               @relation(fields: [webhookEventId], references: [id], onDelete: Restrict)
+  jobs                    DurableJob[]
+  artifact                PrivacyArtifact?
+
+  @@index([tenantId, status, dueAt])
+  @@index([storefrontConnectionId, createdAt])
+  @@index([subjectReferenceHash, createdAt])
+}
+
+model DurableJob {
+  id                     String                @id @default(uuid()) @db.Uuid
+  tenantId               String                @db.Uuid
+  privacyRequestId       String?               @db.Uuid
+  storefrontConnectionId String?               @db.Uuid
+  type                   DurableJobType
+  status                 DurableJobStatus      @default(QUEUED)
+  idempotencyKey         String                @unique @db.VarChar(180)
+  payload                Json
+  result                 Json?
+  attemptCount           Int                   @default(0)
+  maxAttempts            Int                   @default(8)
+  availableAt            DateTime              @default(now())
+  leaseOwner             String?               @db.Uuid
+  leaseExpiresAt         DateTime?
+  lastErrorCode          String?
+  completedAt            DateTime?
+  createdAt              DateTime              @default(now())
+  updatedAt              DateTime              @updatedAt
+  tenant                 Tenant                @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  privacyRequest         PrivacyRequest?       @relation(fields: [privacyRequestId], references: [id], onDelete: Cascade)
+  storefrontConnection   StorefrontConnection? @relation(fields: [storefrontConnectionId], references: [id], onDelete: Restrict)
+
+  @@index([status, availableAt, createdAt])
+  @@index([tenantId, type, status, createdAt])
+  @@index([privacyRequestId, createdAt])
+  @@index([storefrontConnectionId, type, createdAt])
+}
+
+model PrivacyArtifact {
+  id               String                @id @default(uuid()) @db.Uuid
+  tenantId         String                @db.Uuid
+  privacyRequestId String                @unique @db.Uuid
+  status           PrivacyArtifactStatus @default(READY)
+  storageBucket    String                @default("privacy-exports")
+  storagePath      String
+  checksumSha256   String                @db.VarChar(64)
+  byteSize         Int
+  expiresAt        DateTime
+  createdAt        DateTime              @default(now())
+  deletedAt        DateTime?
+  tenant           Tenant                @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  privacyRequest   PrivacyRequest        @relation(fields: [privacyRequestId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, storagePath])
+  @@index([tenantId, status, expiresAt])
+}
+
+model RetainedOrderItemSummary {
+  id                  String   @id @default(uuid()) @db.Uuid
+  tenantId            String   @db.Uuid
+  orderId             String   @db.Uuid
+  originalOrderItemId String   @unique @db.Uuid
+  productName         String
+  sku                 String
+  quantity            Int
+  unitPriceCents      Int
+  purgedAt            DateTime @default(now())
+  tenant              Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  order               Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, purgedAt])
+  @@index([orderId])
+}
+
+model PrivacyRetentionMetric {
+  id                String                    @id @default(uuid()) @db.Uuid
+  tenantId          String                    @db.Uuid
+  completedMonth    DateTime                  @db.Date
+  topic             PrivacyRequestTopic
+  disposition       PrivacyRequestDisposition
+  requestCount      Int                       @default(0)
+  matchedOrderCount Int                       @default(0)
+  redactedRowCount  Int                       @default(0)
+  createdAt         DateTime                  @default(now())
+  updatedAt         DateTime                  @updatedAt
+  tenant            Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, completedMonth, topic, disposition])
+  @@index([tenantId, completedMonth])
+}

@@ -1,0 +1,32 @@
+# EMBEDDED PUBLIC-APP TARGET PROFILE.
+#
+# Copy this to a Shopify CLI-managed configuration only after replacing the
+# placeholders through the Shopify Dev Dashboard/CLI workflow. Merchant secrets
+# never belong in this file. Compliance and order subscriptions are added in
+# their implementation sprints, not declared before handlers exist.
+
+name = "Coordinate Studio"
+client_id = "replace-with-shopify-client-id"
+application_url = "https://app.example.com/shopify"
+embedded = true
+
+[access_scopes]
+scopes = "read_products,read_orders,write_app_proxy"
+use_legacy_install_flow = false
+
+[app_proxy]
+url = "https://app.example.com/api/shopify/storefront"
+prefix = "apps"
+subpath = "coordinate-studio"
+
+[webhooks]
+api_version = "2026-07"
+
+[[webhooks.subscriptions]]
+topics = ["products/update", "products/delete", "app/uninstalled"]
+uri = "https://app.example.com/api/webhooks/storefront/shopify"
+
+[[webhooks.subscriptions]]
+topics = ["orders/paid"]
+uri = "https://app.example.com/api/webhooks/storefront/shopify"
+include_fields = ["id", "admin_graphql_api_id", "name", "currency", "current_subtotal_price", "current_total_price", "financial_status", "processed_at", "line_items"]

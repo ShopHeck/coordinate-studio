@@ -1,0 +1,43 @@
+# CURRENT STANDALONE DEVELOPMENT PROFILE — NOT APP STORE READY.
+#
+# This preserves the existing authorization-code test path while the embedded
+# public-app architecture in ADR 0002 is implemented. Do not deploy this profile
+# as the production App Store configuration. The target profile will use an
+# embedded app, App Bridge session tokens, token exchange, the theme extension,
+# Shopify billing, and compliance subscriptions. Store owners never edit either
+# profile.
+
+name = "Coordinate Studio"
+client_id = "replace-with-shopify-client-id"
+application_url = "https://app.example.com/api/v1/storefront/shopify/install"
+embedded = false
+
+[access_scopes]
+scopes = "read_products,read_orders,write_app_proxy"
+use_legacy_install_flow = false
+
+[app_proxy]
+url = "https://app.example.com/api/shopify/storefront"
+prefix = "apps"
+subpath = "coordinate-studio"
+
+[auth]
+redirect_urls = [
+  "https://app.example.com/api/v1/storefront/shopify/callback"
+]
+
+[webhooks]
+api_version = "2026-07"
+
+[[webhooks.subscriptions]]
+topics = ["products/update", "products/delete", "app/uninstalled"]
+uri = "https://app.example.com/api/webhooks/storefront/shopify"
+
+[[webhooks.subscriptions]]
+topics = ["orders/paid"]
+uri = "https://app.example.com/api/webhooks/storefront/shopify"
+include_fields = ["id", "admin_graphql_api_id", "name", "currency", "current_subtotal_price", "current_total_price", "financial_status", "processed_at", "line_items"]
+
+# Shopify App Store distribution also requires verified privacy-compliance
+# webhook handlers. Do not add compliance_topics until the handlers and data
+# erasure workflow listed in docs/engineering/SHOPIFY.md are implemented.
