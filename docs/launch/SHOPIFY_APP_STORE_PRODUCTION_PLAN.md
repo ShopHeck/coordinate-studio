@@ -178,14 +178,17 @@ external gates pass.
 
 **Acceptance:** Threat model, privacy test corpus, incident drills, restore rehearsal, load test, and failure injection pass on staging.
 
-**Local status (2026-07-29):** The three subscription declarations, verified
+**Development status (2026-07-30):** The three subscription declarations, verified
 handler, hashed request/evidence model, owner-only queue, versioned resolution,
 immediate credential/identity redaction, legal/support routes, and editable
 retention/DPA documents are implemented. The development database migration,
 RLS/revocation, valid/duplicate/invalid-HMAC/cross-shop request flow, customer
 redaction, shop credential redaction, private merchant export, Storage API media
 purge, leased retries, 90/180-day retention, 24-month evidence aggregation, and
-fixture cleanup pass. Staging/production migrations, a separately scoped
+fixture cleanup pass. Atomic HMAC-hashed/server-derived rate limits now cover
+the Shopify install, storefront design, import, export, webhook, compliance,
+and billing boundaries in Development. Direct design/location/download limits,
+edge firewall acceptance, staging/production migrations, a separately scoped
 scheduler secret and delivery, monitoring, restore rehearsal, and counsel
 approval remain before this milestone can pass.
 

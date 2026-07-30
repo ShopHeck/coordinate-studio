@@ -44,9 +44,10 @@ GID. Billing enforcement remains `observe` until the full lifecycle passes.
   end-of-cycle cancellation scheduled.
 - The accepted projection was persisted for tenant
   `shopify-coordinate-studio-review-02f8b504de70`.
-- The deployed embedded app reopened successfully, but it does not yet contain
-  the billing summary from this branch. Live UI verification therefore remains
-  pending deployment.
+- The billing branch is deployed to `https://studio.ourcoordinates.com`; the
+  embedded shell now contains the Shopify-managed billing summary. Authenticated
+  production subscription refresh remains intentionally unverified because no
+  Development Partner credential was copied into Production.
 - No public plan, public price, usage meter, outside-Shopify billing
   attestation, or production enforcement change was made.
 

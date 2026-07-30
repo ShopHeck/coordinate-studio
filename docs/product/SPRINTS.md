@@ -88,13 +88,15 @@ Outcome: Shopify App Pricing and entitlements, usage ledger, compliance webhooks
 
 Acceptance: plan lifecycle and privacy events pass on staging; recovery is rehearsed; alerts and rollback work; no secret values enter logs or source control.
 
-Status: in progress. The local compliance foundation now includes mandatory
+Status: in progress. The Development compliance foundation now includes mandatory
 TOML subscriptions, verified/deduplicated webhook handling, hashed
 `PrivacyRequest` evidence, owner-only queue/resolution boundaries, immediate
 credential and merchant-identity redaction, public legal/support routes, and an
-editable retention/DPA package. Billing, durable export/media/retention jobs,
-staging privacy-event acceptance, backup/recovery evidence, monitoring, and
-legal approval remain.
+editable retention/DPA package. Durable export/media/retention jobs and the
+first PostgreSQL-backed Shopify abuse-control layer pass Development
+acceptance. Non-Development billing/lifecycle acceptance, staging privacy-event
+and rate-limit acceptance, backup/recovery evidence, monitoring, and legal
+approval remain.
 
 ## Shopify Sprint 12 — App Store submission and controlled launch
 

@@ -33,10 +33,10 @@
 
 ## External steps still required
 
-1. Deploy this billing branch so the embedded review app exposes the verified
-   billing summary and plan-selection flow.
-2. Verify that the embedded billing card shows the Development review store's
-   active Studio projection and that refresh is idempotent.
+1. Create and configure a separately authorized non-Development Partner client
+   before attempting subscription synchronization outside Development.
+2. Verify that the embedded billing card shows the review store's active Studio
+   projection and that refresh is idempotent in that environment.
 3. Exercise denial, upgrade recovery, downgrade, cancellation, and reinstall
    in a non-production environment.
 4. Approve the public Starter, Studio, and Scale pricing/trial/overage policy;

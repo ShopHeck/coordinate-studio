@@ -4,13 +4,22 @@ import { createProductionSvgExport } from "@/lib/application/production";
 import { productionErrorResponse, productionResponseHeaders } from "@/lib/application/production-errors";
 import { getPublicCatalog } from "@/lib/db/catalog-repository";
 import { createProductionExportSchema } from "@/lib/domain/production/job";
+import {
+  enforceRequestRateLimit,
+  requestRateLimitErrorResponse,
+  requestRateLimitPolicies,
+} from "@/lib/security/request-rate-limit";
 import { resolveStaffActor } from "@/lib/security/staff-access";
 
 export async function POST(request: Request) {
   try {
-    const input = createProductionExportSchema.parse(await request.json());
     const catalog = await getPublicCatalog();
     const actor = await resolveStaffActor(catalog.tenant.id, "export:generate");
+    await enforceRequestRateLimit({
+      policy: requestRateLimitPolicies.productionExport,
+      subject: `tenant:${actor.tenantId}`,
+    });
+    const input = createProductionExportSchema.parse(await request.json());
     const file = await createProductionSvgExport({
       tenantId: actor.tenantId,
       actorUserId: actor.userId,
@@ -29,6 +38,8 @@ export async function POST(request: Request) {
       },
     }, { status: 201, headers: productionResponseHeaders });
   } catch (error) {
+    const rateLimitResponse = requestRateLimitErrorResponse(error, productionResponseHeaders);
+    if (rateLimitResponse) return rateLimitResponse;
     if (error instanceof z.ZodError) {
       return Response.json(
         { error: { code: "INVALID_EXPORT_REQUEST", message: "The export request is invalid." } },
@@ -38,4 +49,3 @@ export async function POST(request: Request) {
     return productionErrorResponse(error);
   }
 }
-

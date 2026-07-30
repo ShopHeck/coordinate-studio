@@ -22,6 +22,7 @@ import {
   purgeExpiredPrivacyEvidence,
   recordPrivacyArtifact,
 } from "@/lib/db/privacy-worker-repository";
+import { deleteExpiredRateLimitBuckets } from "@/lib/db/request-rate-limit-repository";
 import {
   evidenceCutoff,
   GUEST_DRAFT_RETENTION_DAYS,
@@ -261,6 +262,7 @@ export async function runPrivacyWorkerBatch(input?: {
   const startedAt = Date.now();
   const now = input?.now ?? new Date();
   const workerId = crypto.randomUUID();
+  const expiredRateLimitBucketsDeleted = await deleteExpiredRateLimitBuckets(now);
   const scheduled = await enqueueScheduledRetentionJobs(now);
   let succeeded = 0;
   let failed = 0;
@@ -303,6 +305,7 @@ export async function runPrivacyWorkerBatch(input?: {
   }
   return {
     scheduled,
+    expiredRateLimitBucketsDeleted,
     processed: succeeded + failed,
     succeeded,
     failed,

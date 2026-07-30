@@ -5,6 +5,11 @@ import {
   resolveStorefrontCatalogActor,
   storefrontCatalogAccessErrorResponse,
 } from "@/lib/security/storefront-catalog-access";
+import {
+  enforceRequestRateLimit,
+  requestRateLimitErrorResponse,
+  requestRateLimitPolicies,
+} from "@/lib/security/request-rate-limit";
 
 export const dynamic = "force-dynamic";
 const headers = { "cache-control": "private, no-store", "x-content-type-options": "nosniff" };
@@ -12,9 +17,15 @@ const headers = { "cache-control": "private, no-store", "x-content-type-options"
 export async function POST(request: Request) {
   try {
     const actor = await resolveStorefrontCatalogActor(request);
+    await enforceRequestRateLimit({
+      policy: requestRateLimitPolicies.storefrontImport,
+      subject: `tenant:${actor.tenantId}`,
+    });
     const result = await importSelectedShopifyProducts(actor, await request.json());
     return Response.json({ data: result }, { status: result?.status === "RUNNING" ? 202 : 200, headers });
   } catch (error) {
+    const rateLimitResponse = requestRateLimitErrorResponse(error, headers);
+    if (rateLimitResponse) return rateLimitResponse;
     const accessError = storefrontCatalogAccessErrorResponse(error, headers);
     if (accessError) return accessError;
     if (error instanceof z.ZodError) return Response.json({ error: { code: "INVALID_STOREFRONT_IMPORT" } }, { status: 400, headers });

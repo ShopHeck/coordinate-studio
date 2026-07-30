@@ -9,6 +9,10 @@
 - Mutation requests carry an idempotency key where retries can duplicate effects and `expectedVersion` where concurrent edits can collide.
 - Success uses `{ data, meta? }`; errors use `{ error: { code, message, fields?, requestId? } }`.
 - Sensitive resources return 404 for inaccessible IDs when revealing existence is unnecessary.
+- Expensive/public mutations consume a server-owned fixed-window rate-limit
+  bucket before domain work. Network subjects are HMAC-hashed; authenticated
+  buckets use server-derived tenant IDs; verified Shopify webhook buckets use
+  the validated shop. Raw addresses are never persisted.
 
 ## Public/application HTTP contracts
 
@@ -74,6 +78,23 @@ route schedules server-derived tenant jobs; persisted payloads contain only
 internal IDs and a schema version. Storage deletion occurs through provider
 adapters before metadata deletion, so a database retry can safely repeat a
 missing-object delete.
+
+## Request rate limiting
+
+The development-accepted limiter covers the standalone install entry, Shopify
+storefront session/search/preview/approval calls, tenant-scoped catalog imports
+and production exports, verified-shop lifecycle/compliance webhooks, and
+embedded billing reads/synchronization. Counters are atomically incremented in
+`RequestRateLimitBucket`; the table has RLS enabled and no direct `anon` or
+`authenticated` privileges. Exceeded requests return `429` with `Retry-After`
+and bounded rate metadata. Limiter persistence failures return `503` rather
+than silently bypassing the control. The authenticated daily worker removes
+expired buckets so hashed operational subjects do not accumulate indefinitely.
+
+Direct non-Shopify design/location endpoints and private file downloads remain
+in the next abuse-control increment. Production also needs provider-edge
+firewall rules and load/failure acceptance; application rate limits are not a
+DDoS service.
 
 Production endpoints fail closed when Supabase identity or active tenant membership is absent. No endpoint accepts tenant, staff role, order status, production status, price, approved snapshot, SVG content, storage path, checksum, or byte size as authoritative browser input.
 

@@ -47,6 +47,11 @@ Legend: **Public** = anonymous; **Owner** = customer-owned/guest token; **Staff*
 - Supabase sessions are refreshed in `proxy.ts`; each protected read still validates identity and resource ownership server-side.
 - Commerce routes never accept tenant or price authority. Pending checkout disables cart mutation, and confirmation reflects only persisted webhook state.
 - Dashboard routes validate Supabase identity, active membership, and exact capability before every read or mutation. The browser never supplies tenant or role authority.
+- Shopify install and public storefront routes consume HMAC-hashed network
+  buckets; authenticated imports, exports, and billing consume server-derived
+  tenant buckets; verified webhook deliveries consume validated-shop buckets.
+  The PostgreSQL increment is atomic across Vercel instances, and limiter
+  failures fail closed.
 - Privacy webhook routes verify HMAC before JSON parsing and persist no raw
   body. The owner queue contains hashed references and safe counts only;
   completion/legal-hold mutations require the current version and explicit

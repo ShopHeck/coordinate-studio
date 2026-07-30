@@ -178,7 +178,8 @@ Sprint 5 performs the small deterministic SVG export synchronously behind an ide
 
 - Zod at HTTP/provider boundaries; Prisma/database constraints as final enforcement
 - Server-derived tenant, role, price, status, and ownership
-- Rate limits differentiated by user, guest token, device, tenant, provider, and IP hash
+- PostgreSQL-backed fixed-window rate limits differentiated by tenant, verified
+  Shopify shop, and HMAC-hashed network source; raw addresses are not stored
 - CSP restricting scripts, frames, images, fonts, and connections to required origins
 - `X-Content-Type-Options: nosniff` on generated files
 - Allowlist-built SVG only; no user markup, external hrefs, events, scripts, filters, or foreign objects
@@ -188,16 +189,22 @@ Sprint 5 performs the small deterministic SVG export synchronously behind an ide
 
 ## Deployment topology
 
-Production target:
+Current production:
 
-- Cloudflare Worker via the Vinext/Sites deployment path: Next-compatible web/application runtime
+- Vercel Next.js deployment at `https://studio.ourcoordinates.com`, including
+  the authenticated daily privacy-worker schedule
 - Supabase: PostgreSQL, Auth, private Storage
 - Stripe: payments/subscriptions/webhooks
 - Mapbox: geocoding/map tiles
 - Durable queue/worker: selected before export/path conversion goes live
 - Error/trace provider: selected before beta
 
-Preview builds render public UI without credentials. The catalog uses an explicitly labeled in-memory preview only outside production; design persistence fails closed until PostgreSQL is configured. Prisma clients are request-scoped because a Cloudflare request cannot safely reuse TCP I/O opened by another request.
+The Vinext/Cloudflare build remains a compatibility target, not the current
+production database path. Preview builds render public UI without credentials.
+The catalog uses an explicitly labeled in-memory preview only outside
+production; design persistence fails closed until PostgreSQL is configured.
+Prisma clients remain request-scoped so a future Worker deployment does not
+reuse TCP I/O across request contexts.
 
 ## Observability
 

@@ -16,6 +16,11 @@ import {
   shopifyEmbeddedAccessHttpStatus,
   verifyShopifyRequestSession,
 } from "@/lib/security/shopify-embedded-access";
+import {
+  enforceRequestRateLimit,
+  requestRateLimitErrorResponse,
+  requestRateLimitPolicies,
+} from "@/lib/security/request-rate-limit";
 import { ShopifySessionTokenError } from "@/lib/security/shopify-session-token";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +32,8 @@ const headers = {
 };
 
 function errorResponse(error: unknown) {
+  const rateLimitResponse = requestRateLimitErrorResponse(error, headers);
+  if (rateLimitResponse) return rateLimitResponse;
   if (error instanceof ShopifySessionTokenError) {
     return Response.json({ error: { code: error.code } }, { status: 401, headers });
   }
@@ -58,6 +65,10 @@ export async function GET(request: Request) {
       verifyShopifyRequestSession(request),
       resolveShopifyEmbeddedActor(request, "catalog:manage"),
     ]);
+    await enforceRequestRateLimit({
+      policy: requestRateLimitPolicies.shopifyBillingRead,
+      subject: `tenant:${actor.tenantId}`,
+    });
     const connection = await getShopifyBillingConnection(actor.tenantId, session.shopDomain);
     const data = await getShopifyBillingView(actor.tenantId, connection.id);
     return Response.json({ data }, { headers });
@@ -72,6 +83,10 @@ export async function POST(request: Request) {
       verifyShopifyRequestSession(request),
       resolveShopifyEmbeddedActor(request, "catalog:manage"),
     ]);
+    await enforceRequestRateLimit({
+      policy: requestRateLimitPolicies.shopifyBillingSync,
+      subject: `tenant:${actor.tenantId}`,
+    });
     const data = await synchronizeVerifiedShopifySubscription({
       tenantId: actor.tenantId,
       shopDomain: session.shopDomain,

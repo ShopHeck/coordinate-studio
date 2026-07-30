@@ -15,6 +15,11 @@ import {
   shopifyConfigured,
   verifyShopifyWebhook,
 } from "@/lib/integrations/storefronts/shopify";
+import {
+  enforceRequestRateLimit,
+  requestRateLimitErrorResponse,
+  requestRateLimitPolicies,
+} from "@/lib/security/request-rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -64,6 +69,10 @@ export async function POST(request: Request) {
     const headerShopDomain = shopifyShopDomainSchema.parse(
       request.headers.get("x-shopify-shop-domain"),
     );
+    await enforceRequestRateLimit({
+      policy: requestRateLimitPolicies.shopifyComplianceWebhook,
+      subject: `shop:${headerShopDomain}`,
+    });
     const topic = shopifyPrivacyTopicSchema.parse(
       request.headers.get("x-shopify-topic")?.toLowerCase(),
     );
@@ -108,6 +117,8 @@ export async function POST(request: Request) {
     });
     return Response.json({ data: result }, { headers: responseHeaders });
   } catch (error) {
+    const rateLimitResponse = requestRateLimitErrorResponse(error, responseHeaders);
+    if (rateLimitResponse) return rateLimitResponse;
     console.error("shopify_privacy_webhook.failed", {
       error: error instanceof Error ? error.name : "UnknownError",
     });

@@ -15,6 +15,11 @@ import {
   parseShopifyWebhookJson,
 } from "@/lib/domain/storefront/shopify-order";
 import { shopifyConfigured, verifyShopifyWebhook } from "@/lib/integrations/storefronts/shopify";
+import {
+  enforceRequestRateLimit,
+  requestRateLimitErrorResponse,
+  requestRateLimitPolicies,
+} from "@/lib/security/request-rate-limit";
 
 export const dynamic = "force-dynamic";
 const headers = { "cache-control": "private, no-store", "x-content-type-options": "nosniff" };
@@ -39,6 +44,10 @@ export async function POST(request: Request) {
   }
   try {
     const shopDomain = shopifyShopDomainSchema.parse(request.headers.get("x-shopify-shop-domain"));
+    await enforceRequestRateLimit({
+      policy: requestRateLimitPolicies.shopifyWebhook,
+      subject: `shop:${shopDomain}`,
+    });
     const topic = z.string().min(1).max(100).parse(request.headers.get("x-shopify-topic")).toLowerCase();
     const webhookExternalId = z.string().min(1).max(255).parse(
       request.headers.get("x-shopify-webhook-id") ?? request.headers.get("x-shopify-event-id"),
@@ -94,6 +103,8 @@ export async function POST(request: Request) {
       throw error;
     }
   } catch (error) {
+    const rateLimitResponse = requestRateLimitErrorResponse(error, headers);
+    if (rateLimitResponse) return rateLimitResponse;
     console.error("shopify_webhook.failed", { error: error instanceof Error ? error.name : "UnknownError" });
     return Response.json({ error: { code: "SHOPIFY_WEBHOOK_PROCESSING_FAILED" } }, { status: 503, headers });
   }

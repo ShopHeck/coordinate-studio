@@ -3,15 +3,23 @@ import {
   shopifyStorefrontErrorResponse,
   shopifyStorefrontHeaders,
 } from "@/lib/application/shopify-storefront";
+import {
+  enforceNetworkRateLimit,
+  requestRateLimitErrorResponse,
+  requestRateLimitPolicies,
+} from "@/lib/security/request-rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   try {
+    await enforceNetworkRateLimit(request, requestRateLimitPolicies.storefrontPreview);
     return Response.json({ data: await previewShopifyStorefrontSession(request) }, {
       headers: shopifyStorefrontHeaders,
     });
   } catch (error) {
+    const rateLimitResponse = requestRateLimitErrorResponse(error, shopifyStorefrontHeaders);
+    if (rateLimitResponse) return rateLimitResponse;
     const response = shopifyStorefrontErrorResponse(error);
     if (response) return response;
     console.error("shopify_storefront.preview_failed", {
@@ -23,4 +31,3 @@ export async function POST(request: Request) {
     });
   }
 }
-
