@@ -33,19 +33,22 @@
 
 ## External steps still required
 
-1. Create Starter, Studio, and Scale plans in Shopify App Pricing.
-2. Make the configured handles exactly match the server environment.
-3. Set each plan's welcome link to the embedded App Home.
-4. Create a Partner API client with **Manage apps** permission.
-5. Configure the organization ID, access token, public app GID, and app handle
-   in Infisical for staging first.
-6. Select plans at no charge on the review development store and verify active,
-   trial, upgrade, downgrade, cancel-at-cycle-end, cancellation, and reinstall.
-7. Implement App Events authentication/delivery and durable retries from the
+1. Deploy this billing branch so the embedded review app exposes the verified
+   billing summary and plan-selection flow.
+2. Verify that the embedded billing card shows the Development review store's
+   active Studio projection and that refresh is idempotent.
+3. Exercise denial, upgrade recovery, downgrade, cancellation, and reinstall
+   in a non-production environment.
+4. Approve the public Starter, Studio, and Scale pricing/trial/overage policy;
+   then create the public plans without guessing commercial terms.
+5. Implement App Events authentication/delivery and durable retries from the
    internal usage ledger.
-8. Reconcile delivered events against Partner API usage.
-9. Set staging to `enforce`, prove denial and upgrade recovery, then repeat the
+6. Reconcile delivered events against Partner API usage.
+7. Set staging to `enforce`, prove denial and upgrade recovery, then repeat the
    promotion decision for production.
 
 Do not set production to `enforce` and do not attest billing readiness until
 the real plan lifecycle and one real usage event pass end to end.
+
+The live external checkpoint and acceptance procedure are tracked in
+`docs/launch/SHOPIFY_APP_PRICING_ACCEPTANCE.md`.

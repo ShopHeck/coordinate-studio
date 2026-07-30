@@ -30,6 +30,7 @@
     "test:shopify-sprint10": "NODE_OPTIONS='--conditions=react-server' tsx tests/shopify-sprint10-paid-order-flow.ts",
     "test:shopify-billing-db": "node tests/shopify-billing-database-smoke.mjs",
     "test:shopify-billing-flow": "NODE_OPTIONS='--conditions=react-server' tsx tests/shopify-billing-flow.ts",
+    "accept:shopify-billing": "NODE_OPTIONS='--conditions=react-server' tsx scripts/shopify-billing-live-acceptance.ts",
     "test:privacy-db": "node tests/privacy-foundation-database-smoke.mjs",
     "test:privacy-flow": "NODE_OPTIONS='--conditions=react-server' tsx tests/privacy-foundation-flow.ts",
     "test:privacy-worker": "NODE_OPTIONS='--conditions=react-server' tsx tests/privacy-worker-flow.ts",
