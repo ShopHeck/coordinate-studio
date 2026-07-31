@@ -73,6 +73,7 @@ test("serves public privacy, terms, support, and data-request guidance", async (
     assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
   }
   assert.match(await privacy.text(), /Raw Shopify compliance webhook bodies: not retained/i);
+  assert.match(await render("/privacy").then((response) => response.text()), /Stripe is never used for Shopify storefront purchases or merchant app fees/i);
   assert.match(await terms.text(), /Shopify remains authoritative/i);
   assert.match(await support.text(), /shopheckllc@gmail\.com/i);
   assert.match(await deletion.text(), /A pending internal review is not treated as a completed deletion/i);
@@ -341,6 +342,25 @@ test("ships fail-closed direct-route abuse controls with trusted subjects", asyn
     assert.match(route, /requestRateLimitErrorResponse/);
     assert.doesNotMatch(route, /(?:body|parsed|query)\.data\.tenantId|request\.headers\.get\(["']x-tenant-id/);
   }
+});
+
+test("keeps Shopify checkout and direct Stripe commerce mutually exclusive", async () => {
+  const [cartRepository, stripeProvider, stripeReducer, storefrontScript, appHome] = await Promise.all([
+    readFile(new URL("../lib/db/cart-repository.ts", import.meta.url), "utf8"),
+    readFile(new URL("../lib/integrations/payments/stripe.ts", import.meta.url), "utf8"),
+    readFile(new URL("../lib/db/stripe-webhook-repository.ts", import.meta.url), "utf8"),
+    readFile(new URL("../extensions/coordinate-studio/assets/coordinate-studio.js", import.meta.url), "utf8"),
+    readFile(new URL("../app/shopify/route.ts", import.meta.url), "utf8"),
+  ]);
+
+  assert.match(cartRepository, /source:\s*OrderSource\.DIRECT/);
+  assert.match(cartRepository, /order:\s*\{\s*source:\s*OrderSource\.DIRECT\s*\}/);
+  assert.match(stripeProvider, /commerceSource:\s*"DIRECT"/);
+  assert.match(stripeReducer, /commerceSource:\s*z\.literal\("DIRECT"\)/);
+  assert.match(stripeReducer, /order:\s*\{\s*source:\s*OrderSource\.DIRECT\s*\}/);
+  assert.match(storefrontScript, /cart\/add\.js/);
+  assert.doesNotMatch(storefrontScript, /stripe|\/api\/v1\/checkout-sessions/i);
+  assert.doesNotMatch(appHome, /stripe|\/checkout/i);
 });
 
 test("ships minimum Shopify scopes, mandatory compliance topics, app proxy, and lifecycle webhooks", async () => {

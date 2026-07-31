@@ -84,8 +84,9 @@ release record, not source control when they reveal account or customer data.
 
 | Gate | Date | Tester | Result | Private evidence reference |
 | --- | --- | --- | --- | --- |
-| Infrastructure preflight | 2026-07-31 | Automated staging harness | Pass | Abuse-control deployment `dpl_FeH5NfPEe1PezmvtqM2aXkdAFPvY`; all 17 infrastructure checks pass |
-| Strict submission preflight | 2026-07-31 | Automated staging harness | Expected block | All operational-health checks pass; Shopify App Pricing authority and external operations alert delivery remain false |
+| Infrastructure preflight | 2026-07-31 | Automated staging harness | Pass | Commerce-authority deployment `dpl_G35BJUz7FbWXcjRFYSH3iBFLV8Hk`; all 17 infrastructure checks pass |
+| Strict submission preflight | 2026-07-31 | Automated staging harness | Expected block | All operational-health checks pass; only Shopify App Pricing authority and external operations alert delivery remain false |
+| Shopify local-code AI self-review | 2026-07-31 | Shopify review skill | Conditional pass | 31 likely passes, zero likely failures, three review items: factual listing comparison, App Pricing acceptance, and full plan-change lifecycle |
 | Authenticated privacy/billing workers | 2026-07-31 | Automated staging harness | Pass | Aggregate command result; no secret or customer fields |
 | Install/reinstall |  |  |  |  |
 | Billing lifecycle |  |  |  |  |

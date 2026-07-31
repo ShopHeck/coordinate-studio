@@ -61,9 +61,12 @@ export default function PrivacyPage() {
           We use providers only where needed to operate the service, including
           Shopify for storefront and order events, Supabase for hosted
           PostgreSQL/authentication/storage, Vercel for application hosting,
-          Stripe for direct payment processing, and Mapbox for place search and
-          mapping. Each provider processes data under its own terms and our
-          applicable agreement with it.
+          Stripe only for purchases from Shop Heck LLC&apos;s separate direct
+          Coordinate Studio catalog, and Mapbox for place search and mapping.
+          Stripe is never used for Shopify storefront purchases or merchant app
+          fees; those remain in Shopify checkout and Shopify App Pricing. Each
+          provider processes data under its own terms and our applicable
+          agreement with it.
         </p>
       </section>
 

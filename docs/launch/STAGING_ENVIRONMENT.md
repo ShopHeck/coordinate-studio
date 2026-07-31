@@ -43,10 +43,12 @@ Production remains on `https://studio.ourcoordinates.com` and the separately ide
 - `Coordinate Studio Dev` and `Coordinate Studio Isolation` both bootstrap successfully with distinct workspaces, current minimum scopes, and staging-only encrypted connections.
 - The Sprint 12 web release passes the hosted infrastructure preflight. Both authenticated workers run from the staging secret scope; the privacy worker completed queued work without failure and the billing fallback completed with App Events configured and no pending usage failures.
 - Shopify released `staging-submission-2026-07-31` with the field-limited `orders/cancelled` and `refunds/create` lifecycle subscriptions.
-- Submission hardening deployment `dpl_BTcVGA6YYGnL37yoKqqHv19HQY7E` retires manual shop entry, adds clean direct-link recovery, and exposes an audited storefront pause/resume control. Abuse-control deployment `dpl_FeH5NfPEe1PezmvtqM2aXkdAFPvY` adds fail-closed direct design, location, and private-download limits. Shopify version `staging-submission-hardening-2026-07-31` carries the matching theme asset.
+- Submission hardening deployment `dpl_BTcVGA6YYGnL37yoKqqHv19HQY7E` retires manual shop entry, adds clean direct-link recovery, and exposes an audited storefront pause/resume control. Abuse-control deployment `dpl_FeH5NfPEe1PezmvtqM2aXkdAFPvY` adds fail-closed direct design, location, and private-download limits. Commerce-authority deployment `dpl_G35BJUz7FbWXcjRFYSH3iBFLV8Hk` explicitly restricts Stripe to persisted direct orders while preserving Shopify Ajax cart, checkout, and App Pricing authority. Shopify version `staging-submission-hardening-2026-07-31` carries the matching theme asset.
 - Browser playback of the direct App Home URL presents an honest “Open from Shopify Admin” recovery state without loading App Bridge and records zero console errors or warnings.
 - Desktop and 390 × 844 mobile playback of `/design/new` renders the complete location workflow with zero console errors/warnings; the mobile document has no horizontal overflow.
-- The complete source regression gate passes: type checking, lint, Prisma validation, production builds, 108 unit/integration tests, and 14 rendered-route tests.
+- The complete source regression gate passes: type checking, lint, Prisma validation, production builds, 108 unit/integration tests, and 15 rendered-route tests.
+- Deployment `dpl_G35BJUz7FbWXcjRFYSH3iBFLV8Hk` passes all 17 infrastructure checks. Strict submission mode passes every health and queue check and remains red only for the intentionally external App Pricing and operations-alert boundaries.
+- The July 31 local-code Shopify self-review records 31 likely passes, zero likely failures, and three human/external review items; it does not replace Shopify's automated or human review.
 
 ## Remaining staging gates
 

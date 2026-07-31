@@ -104,6 +104,15 @@ Shopify app-proxy routes are mounted at the storefront path `/apps/coordinate-st
 
 ## Stripe webhook
 
+Stripe is an explicitly separate direct-commerce provider, not Shopify app
+billing and not a checkout option for a connected Shopify store. Direct order
+creation writes `Order.source = DIRECT`; Stripe sessions and payment intents
+carry `commerceSource = DIRECT`; attachment, cancellation, and webhook
+reduction additionally require the persisted order source to be `DIRECT`.
+Shopify storefront approvals instead return the real Shopify variant and an
+opaque private property to Shopify Ajax cart, after which Shopify remains the
+checkout/payment authority.
+
 `POST /api/webhooks/stripe` must:
 
 1. Read raw body.

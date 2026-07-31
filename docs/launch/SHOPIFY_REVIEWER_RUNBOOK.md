@@ -13,6 +13,10 @@ submission form. Never commit them here.
 - Separate app login: none; Shopify installation and session identity provision the workspace
 - Billing: select the designated no-charge review plan through Shopify's hosted pricing page
 - Review product and storefront URL: supplied in the protected review field
+- Commerce boundary: Shopify storefront purchases always use Shopify cart and
+  checkout. The separate direct-to-consumer catalog in this modular monolith
+  uses Stripe only for Shop Heck LLC's own retail orders; it is not linked from
+  App Home, never handles a connected merchant's order, and never bills for app access.
 
 ## End-to-end review
 

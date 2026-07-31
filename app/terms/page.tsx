@@ -40,9 +40,11 @@ export default function TermsPage() {
         <h2>Shopify and other providers</h2>
         <p>
           Shopify remains authoritative for Shopify checkout, payment, taxes,
-          fulfillment, refunds, and buyer records. Third-party services may be
-          unavailable or change their APIs. We may pause an affected feature to
-          protect data or production integrity.
+          fulfillment, refunds, and buyer records. The separate direct
+          Coordinate Studio catalog can use Stripe for its own retail purchases,
+          but never for a connected merchant&apos;s Shopify sale or app fee.
+          Third-party services may be unavailable or change their APIs. We may
+          pause an affected feature to protect data or production integrity.
         </p>
       </section>
 
@@ -51,8 +53,9 @@ export default function TermsPage() {
         <p>
           Paid plan terms, trial details, usage limits, and applicable charges
           will be shown before a merchant accepts a charge. Shopify App Store
-          billing will be authoritative for Shopify subscriptions. Fees do not
-          include a merchant&apos;s product, shipping, taxes, or production
+          billing is the sole authority for Shopify app subscriptions and usage
+          fees. Stripe never bills a Shopify merchant for app access. Fees do
+          not include a merchant&apos;s product, shipping, taxes, or production
           costs unless explicitly stated.
         </p>
       </section>

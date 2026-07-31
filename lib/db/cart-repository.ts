@@ -3,6 +3,7 @@ import "server-only";
 import {
   CartStatus,
   DesignStatus,
+  OrderSource,
   OrderStatus,
   PaymentStatus,
   ProductStatus,
@@ -421,6 +422,7 @@ export async function prepareOwnedCheckout(input: {
     });
     if (existing) {
       const ownsOrder = existing.order.tenantId === input.tenantId
+        && existing.order.source === OrderSource.DIRECT
         && orderActorWhere(input.actor).some((condition) =>
           "customerUserId" in condition
             ? existing.order.customerUserId === condition.customerUserId
@@ -464,6 +466,7 @@ export async function prepareOwnedCheckout(input: {
     const order = await transaction.order.create({
       data: {
         tenantId: input.tenantId,
+        source: OrderSource.DIRECT,
         cartId: cart.id,
         customerUserId: input.actor.userId,
         guestAccessTokenHash: input.actor.userId ? null : input.actor.orderTokenHash,
@@ -516,6 +519,7 @@ export async function attachStripeCheckoutSession(input: {
     const result = await prisma.payment.updateMany({
       where: {
         id: input.paymentId,
+        order: { source: OrderSource.DIRECT },
         status: { in: [PaymentStatus.PENDING, PaymentStatus.REQUIRES_ACTION] },
         OR: [{ providerSessionId: null }, { providerSessionId: input.providerSessionId }],
       },
@@ -534,7 +538,7 @@ export async function attachStripeCheckoutSession(input: {
 export async function failCheckoutPreparation(paymentId: string, errorCode: string) {
   return withPrisma(async (prisma) => prisma.$transaction(async (transaction) => {
     const payment = await transaction.payment.findUnique({ where: { id: paymentId }, include: { order: true } });
-    if (!payment || payment.status === PaymentStatus.SUCCEEDED) return;
+    if (!payment || payment.order.source !== OrderSource.DIRECT || payment.status === PaymentStatus.SUCCEEDED) return;
     await transaction.payment.update({
       where: { id: payment.id },
       data: { status: PaymentStatus.FAILED, failureCode: errorCode, version: { increment: 1 } },
@@ -557,7 +561,7 @@ export async function getOwnedPendingCheckout(tenantId: string, orderId: string,
   if (ownership.length === 0) throw new CartRepositoryError("ORDER_NOT_FOUND");
   return withPrismaRead(async (prisma) => {
     const order = await prisma.order.findFirst({
-      where: { id: orderId, tenantId, OR: ownership },
+      where: { id: orderId, tenantId, source: OrderSource.DIRECT, OR: ownership },
       include: { payments: { orderBy: { createdAt: "desc" }, take: 1 } },
     });
     if (!order) throw new CartRepositoryError("ORDER_NOT_FOUND");

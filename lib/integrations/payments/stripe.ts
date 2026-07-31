@@ -49,6 +49,7 @@ export class StripePaymentGateway implements PaymentGateway {
           },
         })),
         metadata: {
+          commerceSource: "DIRECT",
           tenantId: input.tenantId,
           cartId: input.cartId,
           orderId: input.orderId,
@@ -56,7 +57,7 @@ export class StripePaymentGateway implements PaymentGateway {
           paymentId: input.paymentId,
         },
         payment_intent_data: {
-          metadata: { tenantId: input.tenantId, orderId: input.orderId, paymentId: input.paymentId },
+          metadata: { commerceSource: "DIRECT", tenantId: input.tenantId, orderId: input.orderId, paymentId: input.paymentId },
         },
         shipping_address_collection: { allowed_countries: ["US"] },
         success_url: `${input.baseUrl}/order/${input.orderId}/confirmation?session_id={CHECKOUT_SESSION_ID}`,

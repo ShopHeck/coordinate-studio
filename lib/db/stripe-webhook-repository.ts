@@ -1,6 +1,6 @@
 import "server-only";
 
-import { CartStatus, DesignStatus, OrderStatus, PaymentStatus, Prisma } from "@prisma/client";
+import { CartStatus, DesignStatus, OrderSource, OrderStatus, PaymentStatus, Prisma } from "@prisma/client";
 import { z } from "zod";
 
 import { getServerEnv } from "@/lib/config/env";
@@ -10,6 +10,7 @@ import { isSupportedCheckoutEvent, reduceCheckoutState } from "@/lib/domain/comm
 import type { StripeWebhookMessage } from "@/lib/integrations/payments/stripe";
 
 const referencesSchema = z.object({
+  commerceSource: z.literal("DIRECT"),
   tenantId: z.string().uuid(),
   cartId: z.string().uuid(),
   orderId: z.string().uuid(),
@@ -30,6 +31,7 @@ function safePayload(message: StripeWebhookMessage) {
       amountTotal: message.session.amountTotal,
       currency: message.session.currency,
       references: {
+        commerceSource: message.session.metadata.commerceSource ?? null,
         tenantId: message.session.metadata.tenantId ?? null,
         cartId: message.session.metadata.cartId ?? null,
         orderId: message.session.metadata.orderId ?? null,
@@ -85,6 +87,7 @@ export async function reduceStripeWebhook(message: StripeWebhookMessage) {
           return markIgnored(transaction, webhook.id, "STRIPE_MODE_MISMATCH");
         }
         const references = referencesSchema.safeParse({
+          commerceSource: message.session.metadata.commerceSource,
           tenantId: message.session.metadata.tenantId,
           cartId: message.session.metadata.cartId,
           orderId: message.session.metadata.orderId,
@@ -93,7 +96,12 @@ export async function reduceStripeWebhook(message: StripeWebhookMessage) {
         if (!references.success) return markIgnored(transaction, webhook.id, "INVALID_CHECKOUT_REFERENCES");
 
         const payment = await transaction.payment.findFirst({
-          where: { id: references.data.paymentId, tenantId: references.data.tenantId, orderId: references.data.orderId },
+          where: {
+            id: references.data.paymentId,
+            tenantId: references.data.tenantId,
+            orderId: references.data.orderId,
+            order: { source: OrderSource.DIRECT },
+          },
           include: {
             order: {
               include: {

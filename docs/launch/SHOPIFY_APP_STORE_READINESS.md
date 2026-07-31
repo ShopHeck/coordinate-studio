@@ -6,9 +6,11 @@
 production origin, embedded merchant setup, storefront buyer loop, real test
 checkout, paid-order production handoff, Development App Pricing verification,
 public legal/support routes, and the first durable rate-limit layer now work.
-The complete billing lifecycle, protected-data approval, production operations,
-legal approval, listing/reviewer package, and remaining review attestations
-still block submission.
+The July 31 local-code self-review records 31 likely passes, zero likely
+failures, and three items requiring external or human review. The complete
+billing lifecycle, protected-data approval, production operations, legal
+approval, listing/reviewer package, and remaining review attestations still
+block submission.
 
 ## Status key
 
@@ -67,7 +69,7 @@ still block submission.
 | C2 | Shopper personalization on merchant product pages | Implemented | The review product launches the signed-proxy designer against the exact approved asset/profile; a manual-coordinate design was approved on the live storefront | Complete for review path |
 | C3 | Safe public design session | Partial | Short-lived hashed session is bound to verified shop/product/variant and revalidates publication; Sprint 11 rate limiting/live cross-shop evidence remain | Public session is shop/product scoped, rate limited, and rejects cross-shop references |
 | C4 | Shopify cart integration | Implemented | The approved review design entered the real Shopify cart on the correct variant with the opaque private reference and non-sensitive approved label | Complete |
-| C5 | Shopify checkout remains authority | Implemented | Shopify's test gateway completed the real development-store checkout; Coordinate Studio never set price, payment, customer, or fulfillment authority | Complete |
+| C5 | Shopify checkout remains authority | Implemented | Shopify's test gateway completed the real development-store checkout; Coordinate Studio never set price, payment, customer, or fulfillment authority. Repository guards now explicitly restrict Stripe metadata, persistence, webhook reduction, and recovery to `Order.source = DIRECT` | Complete |
 | C6 | Paid-order webhook | Implemented | Shopify monitoring records one successful `orders/paid` delivery and zero failures; the live database records the minimal projection | Continue monitoring and alerting in Sprint 11 |
 | C7 | Immutable Shopify order snapshot | Implemented | Paid lines resolve and freeze the exact approved schema-v2 design/media/render/store/product/variant binding in `OrderItem.designSnapshot` | Hosted acceptance passes valid, unknown, malformed, and cross-store cases |
 | C8 | Production job creation | Implemented for ingestion | The real Shopify test checkout produced exactly one immutable item and one queued production job with zero review issues; hosted replay tests remain green | Complete the operator export/QC repetition before submission |
@@ -104,14 +106,14 @@ still block submission.
 | ID | Requirement | Status | Evidence / gap | Exit evidence |
 | --- | --- | --- | --- | --- |
 | F1 | Production and staging domain/TLS | Implemented | `https://studio.ourcoordinates.com` remains the production origin; `https://staging-studio.ourcoordinates.com` is separately DNS/TLS-verified and used by the staging App Home, proxy, and webhooks | Complete |
-| F2 | Privacy policy | Partial/deployed | `/privacy` and the editable operations/retention contract are deployed and return 200; policy is not counsel-approved | Counsel-reviewed policy linked publicly and in listing |
-| F3 | Terms, support, and deletion contact | Partial/deployed | `/terms`, `/support`, and `/data-deletion` are deployed and return 200; the support address and emergency contact exist | Verify the monitored inbox workflow and obtain legal approval |
+| F2 | Privacy policy | Partial/deployed | `/privacy` and the editable operations/retention contract are deployed and return 200; the policy explicitly separates Shopify checkout/App Pricing from the direct catalog's Stripe processor; policy is not counsel-approved | Counsel-reviewed policy linked publicly and in listing |
+| F3 | Terms, support, and deletion contact | Partial/deployed | `/terms`, `/support`, and `/data-deletion` are deployed and return 200; terms explicitly preserve Shopify checkout/App Pricing authority; the support address and emergency contact exist | Verify the monitored inbox workflow and obtain legal approval |
 | F4 | Accurate App Store listing | Draft complete/external entry pending | `SHOPIFY_APP_STORE_LISTING_DRAFT.md` contains factual v1-only copy, Online Store requirement, product/setup limitations, feature bullets, and pricing-field safeguards | Enter and verify the copy in Shopify after final plan terms are approved |
 | F5 | Listing assets | Partial | The branded 1200×1200 app icon is uploaded and Shopify marks configuration fixed; review-ready screenshots remain | Add unique UI screenshots without browser chrome or unshipped claims |
 | F6 | Reviewer instructions and screencast | Runbook complete/media pending | `SHOPIFY_REVIEWER_RUNBOOK.md` provides deterministic install-to-SVG and failure/recovery steps without committing credentials | Add secure review-store fields and capture the final release-candidate screencast |
 | F7 | Accessibility/browser/mobile QA | Partial/staging-browser pass | Direct designer passes desktop Chromium and 390 × 844 mobile playback with zero console errors/warnings and no horizontal document overflow. Direct App Home recovery also passes. `SHOPIFY_BROWSER_QA.md` records the remaining release-candidate matrix | Authenticated merchant, enabled/disabled storefront, buyer-to-SVG, keyboard, screen-reader, Safari, Firefox, and Shopify mobile paths pass |
 | F8 | Performance budget | Partial/automated budget pass | Theme assets are block-scoped and pass raw/gzip budgets: 8.5 KB JavaScript, 10.7 KB CSS, 8.5 KB Liquid, 8.1 KB combined gzip. Remote/inline scripts, synchronous XHR/storage, sub-44px buttons, and missing reduced-motion handling fail the gate | Capture real enabled/disabled product network and Core Web Vitals evidence on the unlocked review storefront |
-| F9 | Automated pre-submission checks | Staging infrastructure pass/external pending | The hosted infrastructure preflight passes canonical origin, legal routes, anonymous worker denial, two-store tenancy, RLS/revocation, and provider readiness. Strict mode is correctly red only for missing App Pricing authority and an external alert destination; Shopify's own common-error scan remains external | Configure those two external boundaries, pass strict preflight, and pass Shopify review-page checks without waivers |
+| F9 | Automated pre-submission checks | Staging infrastructure pass/external pending | Deployment `dpl_G35BJUz7FbWXcjRFYSH3iBFLV8Hk` passes all 17 infrastructure checks. Strict mode passes every operational-health check and is correctly red only for missing App Pricing authority and an external alert destination. The July 31 local-code AI self-review records 31 likely passes, zero likely failures, and three review items: final factual listing comparison, App Pricing acceptance, and the complete plan-change lifecycle | Configure the two external runtime boundaries, close the three review items, pass strict preflight, and pass Shopify review-page checks without waivers |
 | F10 | Controlled rollout/support readiness | Partial/staging-deployed | Owner/admin App Home has an audited tenant pause/resume switch. Paused stores reject new design sessions while the ordinary Shopify product page and cart remain usable | Prove pause/resume from authenticated App Home and storefront, then document beta cohort/on-call/rollback ownership |
 
 ## Current reusable strengths
