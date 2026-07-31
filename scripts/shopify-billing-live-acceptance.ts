@@ -8,6 +8,8 @@ import {
 } from "@prisma/client";
 import { config } from "dotenv";
 
+import { prismaPgConfig } from "@/lib/db/connection";
+
 config({ path: ".env.local", quiet: true });
 config({ quiet: true });
 
@@ -84,7 +86,7 @@ const planHandles = {
   studio: env.SHOPIFY_STUDIO_PLAN_HANDLE,
   scale: env.SHOPIFY_SCALE_PLAN_HANDLE,
 };
-const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+const prisma = new PrismaClient({ adapter: new PrismaPg(prismaPgConfig(connectionString)) });
 
 try {
   const tenant = await prisma.tenant.findUnique({

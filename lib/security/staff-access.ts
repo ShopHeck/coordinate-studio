@@ -13,7 +13,8 @@ export type StaffCapability =
   | "production:read"
   | "production:manage"
   | "export:generate"
-  | "privacy:manage";
+  | "privacy:manage"
+  | "operations:read";
 
 export type StaffActor = {
   tenantId: string;

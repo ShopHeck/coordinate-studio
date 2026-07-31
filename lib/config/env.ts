@@ -37,6 +37,9 @@ export const serverEnvSchema = z.object({
   GUEST_SESSION_DAYS: z.coerce.number().int().min(1).max(90).default(30),
   STOREFRONT_DESIGN_SESSION_MINUTES: z.coerce.number().int().min(15).max(1440).default(120),
   CRON_SECRET: z.string().min(32).optional(),
+  OPERATIONS_ALERT_WEBHOOK_URL: z.string().url()
+    .refine((value) => new URL(value).protocol === "https:", "Operations alerts require HTTPS.")
+    .optional(),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -86,6 +89,8 @@ export function integrationReadiness() {
       && env.SHOPIFY_APP_GID
       && env.SHOPIFY_APP_HANDLE
     ),
+    shopifyAppEvents: Boolean(env.SHOPIFY_CLIENT_ID && env.SHOPIFY_CLIENT_SECRET),
+    operationsAlerts: Boolean(env.OPERATIONS_ALERT_WEBHOOK_URL),
   };
 }
 

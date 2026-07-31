@@ -8,10 +8,16 @@ import {
   getShopifyConnectionByDomain,
   recordShopifyWebhook,
 } from "@/lib/db/storefront-repository";
-import { processShopifyPaidOrder } from "@/lib/db/shopify-order-repository";
+import {
+  processShopifyOrderCancellation,
+  processShopifyPaidOrder,
+  processShopifyRefund,
+} from "@/lib/db/shopify-order-repository";
 import { shopifyShopDomainSchema } from "@/lib/domain/storefront/product";
 import {
+  normalizeShopifyOrderCancellation,
   normalizeShopifyPaidOrder,
+  normalizeShopifyRefund,
   parseShopifyWebhookJson,
 } from "@/lib/domain/storefront/shopify-order";
 import { shopifyConfigured, verifyShopifyWebhook } from "@/lib/integrations/storefronts/shopify";
@@ -57,13 +63,19 @@ export async function POST(request: Request) {
     const parsedBody = parseShopifyWebhookJson(rawBody);
     const numericProductId = topic.startsWith("products/") ? productId(productPayloadSchema.parse(parsedBody)) : undefined;
     const paidOrder = topic === "orders/paid" ? normalizeShopifyPaidOrder(parsedBody) : undefined;
+    const cancelledOrder = topic === "orders/cancelled"
+      ? normalizeShopifyOrderCancellation(parsedBody)
+      : undefined;
+    const refund = topic === "refunds/create" ? normalizeShopifyRefund(parsedBody) : undefined;
     const recorded = await recordShopifyWebhook({
       tenantId: connection.tenantId,
       externalId: webhookExternalId,
       eventType: topic,
       shopDomain,
       externalProductId: numericProductId ? `gid://shopify/Product/${numericProductId}` : undefined,
-      externalOrderId: paidOrder?.externalOrderId,
+      externalOrderId: paidOrder?.externalOrderId
+        ?? cancelledOrder?.externalOrderId
+        ?? refund?.externalOrderId,
     });
     if (!recorded.created && recorded.webhook.processedAt) {
       return Response.json({ data: { disposition: "duplicate" } }, { headers });
@@ -91,6 +103,26 @@ export async function POST(request: Request) {
           },
           webhookEventId: recorded.webhook.id,
           order: paidOrder,
+        });
+      } else if (topic === "orders/cancelled" && cancelledOrder) {
+        result = await processShopifyOrderCancellation({
+          connection: {
+            id: connection.id,
+            tenantId: connection.tenantId,
+            shopDomain: connection.shopDomain,
+          },
+          webhookEventId: recorded.webhook.id,
+          cancellation: cancelledOrder,
+        });
+      } else if (topic === "refunds/create" && refund) {
+        result = await processShopifyRefund({
+          connection: {
+            id: connection.id,
+            tenantId: connection.tenantId,
+            shopDomain: connection.shopDomain,
+          },
+          webhookEventId: recorded.webhook.id,
+          refund,
         });
       } else {
         result = { disposition: "ignored", code: "SHOPIFY_TOPIC_UNSUPPORTED" };

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  normalizeShopifyOrderCancellation,
   normalizeShopifyPaidOrder,
+  normalizeShopifyRefund,
   parseShopifyWebhookJson,
   shopifyPaidOrderPayloadSchema,
 } from "@/lib/domain/storefront/shopify-order";
@@ -15,6 +17,40 @@ describe("Shopify paid order normalization", () => {
       line_items: [],
     }).replace("123", "820982911946154508")) as { id: string };
     expect(parsed.id).toBe("820982911946154508");
+  });
+
+  it("normalizes cancellation and refund identifiers without buyer data", () => {
+    const cancellation = normalizeShopifyOrderCancellation({
+      id: "820982911946154508",
+      name: "#1042",
+      cancelled_at: "2026-07-31T18:00:00Z",
+      financial_status: "refunded",
+      email: "must-not-be-projected@example.com",
+    });
+    const refund = normalizeShopifyRefund({
+      id: "900000000000000001",
+      order_id: "820982911946154508",
+      created_at: "2026-07-31T18:01:00Z",
+      refund_line_items: [{
+        line_item_id: "487817672276298554",
+        quantity: 1,
+        line_item: { customer: "must-not-be-projected" },
+      }],
+    });
+
+    expect(cancellation).toMatchObject({
+      externalOrderId: "gid://shopify/Order/820982911946154508",
+      financialStatus: "refunded",
+    });
+    expect(refund).toMatchObject({
+      externalRefundId: "gid://shopify/Refund/900000000000000001",
+      externalOrderId: "gid://shopify/Order/820982911946154508",
+      lines: [{
+        externalLineItemId: "gid://shopify/LineItem/487817672276298554",
+        quantity: 1,
+      }],
+    });
+    expect(JSON.stringify({ cancellation, refund })).not.toContain("must-not-be-projected");
   });
 
   it("keeps only the production projection and opaque design reference", () => {

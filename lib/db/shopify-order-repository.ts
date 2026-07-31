@@ -4,6 +4,7 @@ import {
   OrderSource,
   OrderStatus,
   PaymentStatus,
+  ProductionJobStatus,
   Prisma,
   StorefrontDesignSessionStatus,
   StorefrontOrderIssueCode,
@@ -15,6 +16,8 @@ import { approvedDesignSnapshotSchema } from "@/lib/domain/production/snapshot";
 import type {
   NormalizedShopifyPaidLine,
   NormalizedShopifyPaidOrder,
+  NormalizedShopifyOrderCancellation,
+  NormalizedShopifyRefund,
 } from "@/lib/domain/storefront/shopify-order";
 
 export class ShopifyOrderRepositoryError extends Error {
@@ -373,3 +376,268 @@ export function listOpenStorefrontOrderIssues(tenantId: string, limit = 100) {
 }
 
 export type StorefrontOrderIssueDto = Awaited<ReturnType<typeof listOpenStorefrontOrderIssues>>[number];
+
+const safelyCancellableJobStatuses = [
+  ProductionJobStatus.QUEUED,
+  ProductionJobStatus.NEEDS_REVIEW,
+  ProductionJobStatus.READY,
+  ProductionJobStatus.FAILED,
+] as const;
+
+function appendProviderNote(current: string | null, note: string) {
+  if (current?.includes(note)) return current;
+  return [current?.trim(), note].filter(Boolean).join("\n\n").slice(0, 2_000);
+}
+
+async function findShopifyOrderForLifecycle(
+  transaction: Prisma.TransactionClient,
+  connection: ShopifyOrderConnection,
+  externalOrderId: string,
+) {
+  return transaction.order.findUnique({
+    where: {
+      storefrontConnectionId_externalOrderId: {
+        storefrontConnectionId: connection.id,
+        externalOrderId,
+      },
+    },
+    include: {
+      items: { select: { id: true, externalLineItemId: true, quantity: true } },
+      productionJobs: {
+        select: {
+          id: true,
+          orderItemId: true,
+          status: true,
+          version: true,
+          internalNotes: true,
+        },
+      },
+    },
+  });
+}
+
+export async function processShopifyOrderCancellation(input: {
+  connection: ShopifyOrderConnection;
+  webhookEventId: string;
+  cancellation: NormalizedShopifyOrderCancellation;
+}) {
+  return withPrisma((prisma) => prisma.$transaction(async (transaction) => {
+    const order = await findShopifyOrderForLifecycle(
+      transaction,
+      input.connection,
+      input.cancellation.externalOrderId,
+    );
+    if (!order) return { disposition: "ignored", code: "SHOPIFY_ORDER_NOT_IMPORTED" };
+    if (
+      order.tenantId !== input.connection.tenantId
+      || order.source !== OrderSource.SHOPIFY
+      || order.storefrontConnectionId !== input.connection.id
+    ) {
+      throw new ShopifyOrderRepositoryError("SHOPIFY_ORDER_TENANT_MISMATCH");
+    }
+
+    const note = "Shopify reported this order cancelled. Verify provider refund and fulfillment before further production.";
+    let cancelledJobCount = 0;
+    let reviewJobCount = 0;
+    for (const job of order.productionJobs) {
+      if (safelyCancellableJobStatuses.includes(job.status as typeof safelyCancellableJobStatuses[number])) {
+        const updated = await transaction.productionJob.updateMany({
+          where: { id: job.id, tenantId: input.connection.tenantId, version: job.version, status: job.status },
+          data: {
+            status: ProductionJobStatus.CANCELLED,
+            internalNotes: appendProviderNote(job.internalNotes, note),
+            lastTransitionAt: input.cancellation.cancelledAt ?? new Date(),
+            version: { increment: 1 },
+          },
+        });
+        cancelledJobCount += updated.count;
+      } else if (job.status !== ProductionJobStatus.CANCELLED) {
+        await transaction.productionJob.updateMany({
+          where: { id: job.id, tenantId: input.connection.tenantId, version: job.version, status: job.status },
+          data: {
+            internalNotes: appendProviderNote(job.internalNotes, note),
+            version: { increment: 1 },
+          },
+        });
+        reviewJobCount += 1;
+      }
+    }
+
+    if (reviewJobCount === 0 && order.status !== OrderStatus.COMPLETED) {
+      await transaction.order.updateMany({
+        where: { id: order.id, tenantId: input.connection.tenantId, status: { not: OrderStatus.COMPLETED } },
+        data: {
+          status: OrderStatus.CANCELLED,
+          cancelledAt: input.cancellation.cancelledAt ?? new Date(),
+          version: { increment: 1 },
+        },
+      });
+    }
+    await transaction.auditLog.create({
+      data: {
+        tenantId: input.connection.tenantId,
+        action: "SHOPIFY_ORDER_CANCELLATION_REDUCED",
+        entityType: "Order",
+        entityId: order.id,
+        metadata: {
+          webhookEventId: input.webhookEventId,
+          externalOrderId: input.cancellation.externalOrderId,
+          financialStatus: input.cancellation.financialStatus,
+          cancelledJobCount,
+          reviewJobCount,
+          historyPreserved: true,
+        },
+      },
+    });
+    return {
+      disposition: reviewJobCount > 0 ? "needs_review" : "cancelled",
+      orderId: order.id,
+      cancelledJobCount,
+      reviewJobCount,
+    };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
+}
+
+type RefundHistoryLine = { externalLineItemId: string; quantity: number };
+
+function refundHistoryLines(metadata: Prisma.JsonValue): RefundHistoryLine[] {
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return [];
+  const value = (metadata as Record<string, unknown>).refundLines;
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((line) => {
+    if (!line || typeof line !== "object" || Array.isArray(line)) return [];
+    const externalLineItemId = (line as Record<string, unknown>).externalLineItemId;
+    const quantity = (line as Record<string, unknown>).quantity;
+    return typeof externalLineItemId === "string" && typeof quantity === "number"
+      ? [{ externalLineItemId, quantity }]
+      : [];
+  });
+}
+
+export async function processShopifyRefund(input: {
+  connection: ShopifyOrderConnection;
+  webhookEventId: string;
+  refund: NormalizedShopifyRefund;
+}) {
+  return withPrisma((prisma) => prisma.$transaction(async (transaction) => {
+    const order = await findShopifyOrderForLifecycle(
+      transaction,
+      input.connection,
+      input.refund.externalOrderId,
+    );
+    if (!order) return { disposition: "ignored", code: "SHOPIFY_ORDER_NOT_IMPORTED" };
+    if (
+      order.tenantId !== input.connection.tenantId
+      || order.source !== OrderSource.SHOPIFY
+      || order.storefrontConnectionId !== input.connection.id
+    ) {
+      throw new ShopifyOrderRepositoryError("SHOPIFY_ORDER_TENANT_MISMATCH");
+    }
+
+    const previous = await transaction.auditLog.findMany({
+      where: {
+        tenantId: input.connection.tenantId,
+        action: "SHOPIFY_REFUND_REDUCED",
+        entityType: "Order",
+        entityId: order.id,
+      },
+      select: { metadata: true },
+    });
+    const refundedByLine = new Map<string, number>();
+    for (const line of [
+      ...previous.flatMap(({ metadata }) => refundHistoryLines(metadata)),
+      ...input.refund.lines,
+    ]) {
+      refundedByLine.set(
+        line.externalLineItemId,
+        (refundedByLine.get(line.externalLineItemId) ?? 0) + line.quantity,
+      );
+    }
+
+    const jobsByItem = new Map(order.productionJobs.map((job) => [job.orderItemId, job]));
+    let matchedLineCount = 0;
+    let cancelledJobCount = 0;
+    let reviewJobCount = 0;
+    let fullyRefundedItemCount = 0;
+    for (const item of order.items) {
+      if (!item.externalLineItemId || !refundedByLine.has(item.externalLineItemId)) continue;
+      matchedLineCount += 1;
+      const refundedQuantity = refundedByLine.get(item.externalLineItemId) ?? 0;
+      const fullyRefunded = refundedQuantity >= item.quantity;
+      if (fullyRefunded) fullyRefundedItemCount += 1;
+      const job = jobsByItem.get(item.id);
+      if (!job) continue;
+      const note = fullyRefunded
+        ? "Shopify reported this personalized line fully refunded. Production was stopped where safe; verify fulfillment before further work."
+        : "Shopify reported this personalized line partially refunded. Operator review is required before further production.";
+      if (
+        fullyRefunded
+        && safelyCancellableJobStatuses.includes(job.status as typeof safelyCancellableJobStatuses[number])
+      ) {
+        const updated = await transaction.productionJob.updateMany({
+          where: { id: job.id, tenantId: input.connection.tenantId, version: job.version, status: job.status },
+          data: {
+            status: ProductionJobStatus.CANCELLED,
+            internalNotes: appendProviderNote(job.internalNotes, note),
+            lastTransitionAt: input.refund.createdAt ?? new Date(),
+            version: { increment: 1 },
+          },
+        });
+        cancelledJobCount += updated.count;
+      } else if (job.status !== ProductionJobStatus.CANCELLED) {
+        await transaction.productionJob.updateMany({
+          where: { id: job.id, tenantId: input.connection.tenantId, version: job.version, status: job.status },
+          data: {
+            internalNotes: appendProviderNote(job.internalNotes, note),
+            version: { increment: 1 },
+          },
+        });
+        reviewJobCount += 1;
+      }
+    }
+    if (matchedLineCount === 0) {
+      return { disposition: "ignored", code: "SHOPIFY_REFUND_HAS_NO_PERSONALIZED_LINES" };
+    }
+
+    const allPersonalizedItemsRefunded = order.items.length > 0
+      && fullyRefundedItemCount === order.items.length;
+    const nextPaymentStatus = allPersonalizedItemsRefunded
+      ? PaymentStatus.REFUNDED
+      : PaymentStatus.PARTIALLY_REFUNDED;
+    await transaction.order.updateMany({
+      where: { id: order.id, tenantId: input.connection.tenantId },
+      data: {
+        paymentStatus: nextPaymentStatus,
+        ...(allPersonalizedItemsRefunded && reviewJobCount === 0 && order.status !== OrderStatus.COMPLETED
+          ? { status: OrderStatus.CANCELLED, cancelledAt: input.refund.createdAt ?? new Date() }
+          : {}),
+        version: { increment: 1 },
+      },
+    });
+    await transaction.auditLog.create({
+      data: {
+        tenantId: input.connection.tenantId,
+        action: "SHOPIFY_REFUND_REDUCED",
+        entityType: "Order",
+        entityId: order.id,
+        metadata: {
+          webhookEventId: input.webhookEventId,
+          externalRefundId: input.refund.externalRefundId,
+          refundLines: input.refund.lines,
+          matchedLineCount,
+          cancelledJobCount,
+          reviewJobCount,
+          allPersonalizedItemsRefunded,
+          historyPreserved: true,
+        },
+      },
+    });
+    return {
+      disposition: reviewJobCount > 0 ? "needs_review" : "refunded",
+      orderId: order.id,
+      paymentStatus: nextPaymentStatus,
+      cancelledJobCount,
+      reviewJobCount,
+    };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
+}

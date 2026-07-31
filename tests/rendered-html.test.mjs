@@ -106,7 +106,7 @@ test("renders Sprint 4 commerce boundaries without provider credentials", async 
   assert.match(await confirmationResponse.text(), /never the redirect URL/i);
 });
 
-test("reports Sprint 11, labels fallback data, and fails closed for production", async () => {
+test("reports Sprint 12, labels fallback data, and fails closed for production", async () => {
   const [healthResponse, catalogResponse, productionResponse] = await Promise.all([
     render("/api/health"),
     render("/api/v1/catalog/products"),
@@ -115,7 +115,7 @@ test("reports Sprint 11, labels fallback data, and fails closed for production",
 
   assert.equal(healthResponse.status, 200);
   const health = await healthResponse.json();
-  assert.equal(health.sprint, 11);
+  assert.equal(health.sprint, 12);
   assert.equal(health.integrations.database, false);
 
   assert.equal(catalogResponse.status, 200);
@@ -127,6 +127,18 @@ test("reports Sprint 11, labels fallback data, and fails closed for production",
   assert.equal(productionResponse.status, 503);
   const production = await productionResponse.json();
   assert.equal(production.error.code, "STAFF_AUTH_NOT_CONFIGURED");
+});
+
+test("protects launch operations and both scheduled workers without credentials", async () => {
+  const [operationsResponse, privacyWorkerResponse, billingWorkerResponse] = await Promise.all([
+    render("/dashboard/operations"),
+    render("/api/internal/workers/privacy"),
+    render("/api/internal/workers/shopify-billing"),
+  ]);
+  assert.equal(operationsResponse.status, 200);
+  assert.match(await operationsResponse.text(), /Launch signals are owner-controlled/i);
+  assert.equal(privacyWorkerResponse.status, 401);
+  assert.equal(billingWorkerResponse.status, 401);
 });
 
 test("serves an untrusted embedded product studio and fails closed before Shopify authentication", async () => {
@@ -270,6 +282,8 @@ test("ships minimum Shopify scopes, mandatory compliance topics, app proxy, and 
   assert.match(config, /uri\s*=\s*"https:\/\/[^"]+\/api\/webhooks\/storefront\/shopify"/);
   for (const appConfig of [config, stagingConfig, productionConfig]) {
     assert.match(appConfig, /compliance_topics\s*=\s*\[[^\]]*"customers\/data_request"[^\]]*"customers\/redact"[^\]]*"shop\/redact"[^\]]*\]/s);
+    assert.match(appConfig, /topics\s*=\s*\["orders\/cancelled"\]/);
+    assert.match(appConfig, /topics\s*=\s*\["refunds\/create"\]/);
     assert.doesNotMatch(appConfig, /read_customers|read_all_orders/);
   }
   for (const appConfig of [config, stagingConfig]) {

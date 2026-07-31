@@ -4,6 +4,10 @@
     {
       "path": "/api/internal/workers/privacy",
       "schedule": "17 4 * * *"
+    },
+    {
+      "path": "/api/internal/workers/shopify-billing",
+      "schedule": "13 5 * * *"
     }
   ]
 }

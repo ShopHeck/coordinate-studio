@@ -12,7 +12,7 @@
 | Supabase project | `Coordinate Studio Staging` (`cvfigwholxcaspzuyagn`) |
 | Supabase region/database | `us-east-2`, PostgreSQL 17, SSL enforced |
 | Shopify app | `Coordinate Studio Staging` (`403502268417`) |
-| Shopify version | `coordinate-studio-staging-1` |
+| Shopify version | `staging-submission-2026-07-31` (`1071971270657`) |
 | Primary staging store | `coordinate-studio-dev.myshopify.com` |
 | Isolation store | `coordinate-studio-isolation.myshopify.com` |
 | Secret scope | Infisical project `fda0e443-f062-4953-8a42-f5c1aa20309c`, environment `staging` |
@@ -41,11 +41,15 @@ Production remains on `https://studio.ourcoordinates.com` and the separately ide
 - Privacy worker database/Storage tests pass; unauthenticated hosted execution returns `401` and the staging cron credential returns `200`.
 - Atomic request-limit, RLS, and browser-role revocation database checks pass.
 - `Coordinate Studio Dev` and `Coordinate Studio Isolation` both bootstrap successfully with distinct workspaces, current minimum scopes, and staging-only encrypted connections.
+- The Sprint 12 web release passes the hosted infrastructure preflight. Both authenticated workers run from the staging secret scope; the privacy worker completed queued work without failure and the billing fallback completed with App Events configured and no pending usage failures.
+- Shopify released `staging-submission-2026-07-31` with the field-limited `orders/cancelled` and `refunds/create` lifecycle subscriptions.
+- The complete source regression gate passes: type checking, lint, Prisma validation, production builds, 106 unit/integration tests, and 11 rendered-route tests.
 
 ## Remaining staging gates
 
-- Configure a separately scoped staging Partner API client and App Pricing plan mapping, then pass upgrade, downgrade, cancellation, denial, recovery, and reinstall in `observe` before testing `enforce`.
+- Configure a separately scoped staging Partner API client, approved App Pricing plan mapping, and `production_ready_export` meter; then pass upgrade, downgrade, cancellation, denial, recovery, reinstall, and App Billing Event log validation in `observe` before testing `enforce`.
 - Trigger and verify real Shopify mandatory compliance deliveries and inspect Shopify/Vercel delivery logs.
 - Complete a full selected-product import, physical calibration, theme-block, location, approval, cart, paid-order, immutable-job, and SVG round trip with synthetic staging fixtures.
-- Add edge firewall rules, hosted load/failure tests, alerts, dead-letter monitoring, and a restore rehearsal.
+- Rehearse the new cancellation/refund subscriptions and prove active/completed production history is preserved.
+- Add edge firewall rules, hosted load/failure tests, external alert delivery, and a restore rehearsal. The owner operations console and strict dead-letter/stale-event gate are deployed; strict submission preflight deliberately remains red until the external alert destination and App Pricing authority exist.
 - Replace or independently verify any shared public provider token before declaring the no-shared-credentials gate complete.

@@ -48,6 +48,7 @@ import {
   removeStorefrontMedia,
   StorefrontMediaError,
 } from "@/lib/integrations/storage/storefront-media";
+import { sendOperationsAlert } from "@/lib/integrations/operations/alert-webhook";
 
 export type WorkerDependencies = {
   artifactStore: PrivacyArtifactStore;
@@ -303,7 +304,7 @@ export async function runPrivacyWorkerBatch(input?: {
       });
     }
   }
-  return {
+  const result = {
     scheduled,
     expiredRateLimitBucketsDeleted,
     processed: succeeded + failed,
@@ -311,4 +312,17 @@ export async function runPrivacyWorkerBatch(input?: {
     failed,
     deadLettered,
   };
+  if (failed > 0) {
+    const alert = await sendOperationsAlert({
+      severity: deadLettered > 0 ? "critical" : "warning",
+      code: "PRIVACY_WORKER_ATTENTION",
+      metrics: { failed, deadLettered },
+    });
+    if (alert.configured && !alert.delivered) {
+      console.error("privacy_worker.alert_delivery_failed", {
+        errorCode: "OPERATIONS_ALERT_DELIVERY_FAILED",
+      });
+    }
+  }
+  return result;
 }

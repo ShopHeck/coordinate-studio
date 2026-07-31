@@ -5,11 +5,14 @@ import {
   Prisma,
   ProductStatus,
   ShopifyAppSubscriptionStatus,
+  ShopifyUsageEvent,
+  ShopifyUsageEventStatus,
   StorefrontConnectionStatus,
   StorefrontProvider,
 } from "@prisma/client";
 
 import { withPrisma, withPrismaRead } from "@/lib/db/client";
+import { shopifyUsageRetryDelaySeconds } from "@/lib/domain/billing/shopify-app-events";
 
 export class ShopifyBillingRepositoryError extends Error {
   constructor(public readonly code:
@@ -297,4 +300,205 @@ export function getShopifyEntitlementCounts(tenantId: string, connectionId: stri
     ]);
     return { publishedProducts, staffMembers, storeLocations };
   });
+}
+
+export type LeasedShopifyUsageEvent = ShopifyUsageEvent & {
+  externalShopId: string;
+};
+
+/**
+ * RETRY_WAIT doubles as a short lease while a request is in flight. The
+ * availableAt timestamp keeps another worker from selecting the event, and
+ * attemptCount protects completion from a stale worker after lease expiry.
+ * Shopify also permanently deduplicates billing-event idempotency keys.
+ */
+export async function leaseNextShopifyUsageEvent(input?: {
+  now?: Date;
+  leaseSeconds?: number;
+  eventId?: string;
+  productionFileId?: string;
+}) {
+  const now = input?.now ?? new Date();
+  const eventId = input?.eventId ?? null;
+  const productionFileId = input?.productionFileId ?? null;
+  const leaseExpiresAt = new Date(now.getTime() + (input?.leaseSeconds ?? 60) * 1_000);
+  const uninstallBillingCutoff = new Date(now.getTime() - 24 * 60 * 60 * 1_000);
+  return withPrisma(async (prisma) => prisma.$transaction(async (transaction) => {
+    const rows = await transaction.$queryRaw<ShopifyUsageEvent[]>`
+      WITH candidate AS (
+        SELECT usage."id"
+        FROM "ShopifyUsageEvent" usage
+        JOIN "StorefrontConnection" connection
+          ON connection."id" = usage."storefrontConnectionId"
+        WHERE usage."status" IN (
+            'PENDING'::"ShopifyUsageEventStatus",
+            'RETRY_WAIT'::"ShopifyUsageEventStatus"
+          )
+          AND usage."availableAt" <= ${now}
+          AND (${eventId}::uuid IS NULL OR usage."id" = ${eventId}::uuid)
+          AND (${productionFileId}::uuid IS NULL OR usage."productionFileId" = ${productionFileId}::uuid)
+          AND usage."attemptCount" < usage."maxAttempts"
+          AND connection."provider" = 'SHOPIFY'::"StorefrontProvider"
+          AND (
+            (
+              connection."status" = 'ACTIVE'::"StorefrontConnectionStatus"
+              AND connection."disconnectedAt" IS NULL
+            )
+            OR (
+              connection."status" = 'DISCONNECTED'::"StorefrontConnectionStatus"
+              AND connection."disconnectedAt" >= ${uninstallBillingCutoff}
+              AND usage."occurredAt" <= connection."disconnectedAt"
+            )
+          )
+          AND connection."externalShopId" IS NOT NULL
+        ORDER BY usage."availableAt" ASC, usage."createdAt" ASC
+        FOR UPDATE OF usage SKIP LOCKED
+        LIMIT 1
+      )
+      UPDATE "ShopifyUsageEvent" AS usage
+      SET
+        "status" = 'RETRY_WAIT'::"ShopifyUsageEventStatus",
+        "attemptCount" = usage."attemptCount" + 1,
+        "lastAttemptAt" = ${now},
+        "availableAt" = ${leaseExpiresAt},
+        "lastErrorCode" = NULL,
+        "updatedAt" = ${now}
+      FROM candidate
+      WHERE usage."id" = candidate."id"
+      RETURNING usage.*
+    `;
+    const leased = rows[0];
+    if (!leased) return null;
+    const connection = await transaction.storefrontConnection.findFirst({
+      where: {
+        id: leased.storefrontConnectionId,
+        tenantId: leased.tenantId,
+        provider: StorefrontProvider.SHOPIFY,
+        OR: [
+          { status: StorefrontConnectionStatus.ACTIVE, disconnectedAt: null },
+          {
+            status: StorefrontConnectionStatus.DISCONNECTED,
+            disconnectedAt: { gte: uninstallBillingCutoff },
+          },
+        ],
+      },
+      select: { externalShopId: true },
+    });
+    if (!connection?.externalShopId) return null;
+    return { ...leased, externalShopId: connection.externalShopId };
+  }));
+}
+
+export function completeShopifyUsageEvent(input: {
+  event: LeasedShopifyUsageEvent;
+  acceptedReference: string;
+  deliveredAt?: Date;
+}) {
+  const deliveredAt = input.deliveredAt ?? new Date();
+  return withPrisma((prisma) => prisma.$transaction(async (transaction) => {
+    const updated = await transaction.shopifyUsageEvent.updateMany({
+      where: {
+        id: input.event.id,
+        tenantId: input.event.tenantId,
+        status: ShopifyUsageEventStatus.RETRY_WAIT,
+        attemptCount: input.event.attemptCount,
+      },
+      data: {
+        status: ShopifyUsageEventStatus.DELIVERED,
+        providerEventId: input.acceptedReference,
+        deliveredAt,
+        availableAt: deliveredAt,
+        lastErrorCode: null,
+      },
+    });
+    if (updated.count !== 1) throw new Error("SHOPIFY_USAGE_EVENT_LEASE_LOST");
+    await transaction.auditLog.create({
+      data: {
+        tenantId: input.event.tenantId,
+        action: "SHOPIFY_USAGE_EVENT_ACCEPTED",
+        entityType: "ShopifyUsageEvent",
+        entityId: input.event.id,
+        metadata: {
+          meterHandle: input.event.meterHandle,
+          attemptCount: input.event.attemptCount,
+        },
+      },
+    });
+  }));
+}
+
+export function failShopifyUsageEvent(input: {
+  event: LeasedShopifyUsageEvent;
+  errorCode: string;
+  failedAt?: Date;
+}) {
+  const failedAt = input.failedAt ?? new Date();
+  const deadLetter = input.event.attemptCount >= input.event.maxAttempts;
+  const availableAt = new Date(
+    failedAt.getTime() + shopifyUsageRetryDelaySeconds(input.event.attemptCount) * 1_000,
+  );
+  return withPrisma((prisma) => prisma.$transaction(async (transaction) => {
+    const updated = await transaction.shopifyUsageEvent.updateMany({
+      where: {
+        id: input.event.id,
+        tenantId: input.event.tenantId,
+        status: ShopifyUsageEventStatus.RETRY_WAIT,
+        attemptCount: input.event.attemptCount,
+      },
+      data: {
+        status: deadLetter
+          ? ShopifyUsageEventStatus.DEAD_LETTER
+          : ShopifyUsageEventStatus.RETRY_WAIT,
+        availableAt,
+        deliveredAt: null,
+        providerEventId: null,
+        lastErrorCode: input.errorCode.slice(0, 120),
+      },
+    });
+    if (updated.count !== 1) throw new Error("SHOPIFY_USAGE_EVENT_LEASE_LOST");
+    if (deadLetter) {
+      await transaction.auditLog.create({
+        data: {
+          tenantId: input.event.tenantId,
+          action: "SHOPIFY_USAGE_EVENT_DEAD_LETTERED",
+          entityType: "ShopifyUsageEvent",
+          entityId: input.event.id,
+          metadata: {
+            meterHandle: input.event.meterHandle,
+            attemptCount: input.event.attemptCount,
+            errorCode: input.errorCode.slice(0, 120),
+          },
+        },
+      });
+    }
+    return { deadLetter, availableAt };
+  }));
+}
+
+export function listShopifySubscriptionsDueForSync(input?: {
+  now?: Date;
+  staleMinutes?: number;
+  limit?: number;
+}) {
+  const now = input?.now ?? new Date();
+  const cutoff = new Date(now.getTime() - (input?.staleMinutes ?? 60) * 60 * 1_000);
+  return withPrismaRead((prisma) => prisma.storefrontConnection.findMany({
+    where: {
+      provider: StorefrontProvider.SHOPIFY,
+      status: StorefrontConnectionStatus.ACTIVE,
+      disconnectedAt: null,
+      externalShopId: { not: null },
+      OR: [
+        { appSubscription: null },
+        { appSubscription: { lastSyncAttemptAt: { lte: cutoff } } },
+      ],
+    },
+    orderBy: { updatedAt: "asc" },
+    take: Math.min(input?.limit ?? 10, 25),
+    select: {
+      id: true,
+      tenantId: true,
+      shopDomain: true,
+    },
+  }));
 }

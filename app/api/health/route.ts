@@ -6,7 +6,7 @@ export function GET() {
   return Response.json({
     status: "ok",
     service: "coordinate-studio-web",
-    sprint: 11,
+    sprint: 12,
     integrations: integrationReadiness(),
     timestamp: new Date().toISOString(),
   });

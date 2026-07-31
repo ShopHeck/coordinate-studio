@@ -154,12 +154,13 @@ The work is ordered by dependency. Do not begin listing production or submit for
 
 **Acceptance:** Shopify test charges cover accept, decline, retry, upgrade, downgrade, cancellation, and reinstall without contacting support.
 
-**Implementation status (billing foundation):** subscription synchronization,
-strict plan-handle mapping, embedded plan/usage visibility, server entitlement
-gates, and the export-keyed usage ledger are development-accepted. The launch
-plans, prices, welcome links, Partner API credentials in staging/production,
-real upgrade/downgrade/cancel acceptance, App Events delivery worker, and
-production `enforce` mode remain open. `observe` is intentional until those
+**Implementation status (Sprint 12):** subscription synchronization, strict
+plan-handle mapping, embedded plan/usage visibility, server entitlement gates,
+the export-keyed usage ledger, leased App Events dispatcher, bounded retries,
+dead letters, and periodic canonical reconciliation are implemented. The
+launch plans, prices, welcome links, staging/production Partner authority, real
+upgrade/downgrade/cancel acceptance, billable Dev Dashboard event evidence,
+and production `enforce` mode remain open. `observe` is intentional until those
 external gates pass.
 
 ### Milestone 6 — Compliance, security, and operations
@@ -178,7 +179,7 @@ external gates pass.
 
 **Acceptance:** Threat model, privacy test corpus, incident drills, restore rehearsal, load test, and failure injection pass on staging.
 
-**Development status (2026-07-30):** The three subscription declarations, verified
+**Development status (2026-07-31):** The three compliance subscription declarations, verified
 handler, hashed request/evidence model, owner-only queue, versioned resolution,
 immediate credential/identity redaction, legal/support routes, and editable
 retention/DPA documents are implemented. The development database migration,
@@ -189,9 +190,12 @@ fixture cleanup pass. Atomic HMAC-hashed/server-derived rate limits now cover
 the Shopify install, storefront design, import, export, webhook, compliance,
 and billing boundaries in Development. The isolated staging schema, private
 Storage, two-store embedded boundary, and separately scoped authenticated
-scheduler now pass. Direct design/location/download limits, real compliance
-delivery, edge/firewall load acceptance, production migrations, monitoring,
-restore rehearsal, and counsel approval remain before this milestone can pass.
+privacy scheduler pass. Sprint 12 adds field-limited cancellation/refund
+reducers, an authenticated billing scheduler, owner-only redacted operations,
+and strict staging gates. Direct design/location/download limits, real
+compliance and billing-event delivery, external alerts, edge/firewall load
+acceptance, production migrations, restore rehearsal, and counsel approval
+remain before this milestone can pass.
 
 ### Milestone 7 — Listing, review package, and controlled launch
 
@@ -207,6 +211,12 @@ restore rehearsal, and counsel approval remain before this milestone can pass.
 - Launch to a small monitored cohort first; keep an extension disable switch, manual production fallback, and named incident owner.
 
 **Acceptance:** Reviewer completes the journey without 4xx/5xx/redirect loops, hidden setup, unsupported claims, or staff intervention.
+
+**Sprint 12 status:** Accurate v1-only listing copy, the screenshot contract,
+deterministic reviewer instructions, screencast sequence, staged evidence table,
+infrastructure preflight, and fail-closed strict preflight are editable project
+files. Actual screenshots/video, secure review credentials, pricing-form entry,
+Shopify automated checks, and final submission remain external acceptance.
 
 ## Recommended delivery sequence
 

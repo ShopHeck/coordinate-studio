@@ -21,6 +21,7 @@ const roleCapabilities: Record<TenantRole, ReadonlySet<string>> = {
     "order:manage",
     "export:generate",
     "privacy:manage",
+    "operations:read",
   ]),
   ADMINISTRATOR: new Set([
     "dashboard:read",
@@ -32,6 +33,7 @@ const roleCapabilities: Record<TenantRole, ReadonlySet<string>> = {
     "order:manage",
     "export:generate",
     "privacy:manage",
+    "operations:read",
   ]),
   DESIGNER: new Set(["dashboard:read", "catalog:read", "template:manage", "design:review", "order:read", "production:read"]),
   PRODUCTION_OPERATOR: new Set(["dashboard:read", "order:read", "production:read", "production:manage", "export:generate"]),

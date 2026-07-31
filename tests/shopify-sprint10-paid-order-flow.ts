@@ -4,17 +4,28 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 import { config } from "dotenv";
 
+import { prismaPgConfig } from "@/lib/db/connection";
+
 config({ path: ".env.local", quiet: true });
 config({ quiet: true });
 const connectionString = process.env.DATABASE_URL ?? process.env.DIRECT_URL;
 if (!connectionString) throw new Error("A database connection is required for the Shopify Sprint 10 flow.");
 
-const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+const prisma = new PrismaClient({ adapter: new PrismaPg(prismaPgConfig(connectionString)) });
 const runId = crypto.randomUUID();
 const createdOrderIds: string[] = [];
 const createdBillingEntityIds: string[] = [];
 
-const { processShopifyPaidOrder } = await import("@/lib/db/shopify-order-repository");
+const {
+  processShopifyOrderCancellation,
+  processShopifyPaidOrder,
+  processShopifyRefund,
+} = await import("@/lib/db/shopify-order-repository");
+const {
+  completeShopifyUsageEvent,
+  leaseNextShopifyUsageEvent,
+} = await import("@/lib/db/shopify-billing-repository");
+const { deliverLeasedShopifyUsageEvent } = await import("@/lib/application/shopify-billing-worker");
 const { markProductionFileStored } = await import("@/lib/db/production-repository");
 const { approvedDesignSnapshotSchema } = await import("@/lib/domain/production/snapshot");
 const { generateProductionSvg } = await import("@/lib/domain/production/svg");
@@ -69,7 +80,7 @@ function paidOrder(input: {
 }
 
 try {
-  const session = await prisma.storefrontDesignSession.findFirstOrThrow({
+  const session = await prisma.storefrontDesignSession.findFirst({
     where: {
       status: "APPROVED",
       designReference: { not: null },
@@ -79,6 +90,11 @@ try {
     include: { connection: true, designProject: true },
     orderBy: { approvedAt: "desc" },
   });
+  if (!session) {
+    throw new Error(
+      "SHOPIFY_SPRINT10_REQUIRES_AN_APPROVED_STOREFRONT_DESIGN_SESSION; complete the staging buyer design and approval path first",
+    );
+  }
   assert.ok(session.designReference);
   assert.ok(session.designProject?.approvedSnapshot);
 
@@ -171,6 +187,88 @@ try {
   assert.equal(usageEvents.length, 1, "one ready Shopify export must create at most one usage event");
   assert.equal(usageEvents[0].status, "PENDING");
   createdBillingEntityIds.push(usageEvents[0].id);
+  const leasedUsage = await leaseNextShopifyUsageEvent({ eventId: usageEvents[0].id });
+  assert.ok(leasedUsage, "the committed usage event must be leaseable");
+  const appEventsProvider = {
+    configured: () => true,
+    deliverBillingEvent: async (event: { shopId: string; eventHandle: string; quantity: string }) => {
+      assert.equal(event.shopId, session.connection.externalShopId);
+      assert.equal(event.eventHandle, "production_ready_export");
+      assert.equal(event.quantity, "1");
+      return { acceptedReference: `app-events:test:${usageEvents[0].id}`, idempotentReplay: false };
+    },
+  };
+  const acceptedUsage = await deliverLeasedShopifyUsageEvent(leasedUsage, appEventsProvider);
+  await completeShopifyUsageEvent({ event: leasedUsage, acceptedReference: acceptedUsage.acceptedReference });
+  const deliveredUsage = await prisma.shopifyUsageEvent.findUniqueOrThrow({ where: { id: usageEvents[0].id } });
+  assert.equal(deliveredUsage.status, "DELIVERED");
+  assert.equal(deliveredUsage.attemptCount, 1);
+
+  const partialRefund = await processShopifyRefund({
+    connection: {
+      id: session.connection.id,
+      tenantId: session.connection.tenantId,
+      shopDomain: session.connection.shopDomain,
+    },
+    webhookEventId: `s12-${runId}-partial-refund`,
+    refund: {
+      externalRefundId: `gid://shopify/Refund/${Date.now()}51`,
+      externalOrderId: orderInput.externalOrderId,
+      createdAt: new Date(),
+      lines: [{ externalLineItemId: orderInput.lines[0].externalLineItemId, quantity: 1 }],
+    },
+  });
+  assert.equal(partialRefund.disposition, "needs_review");
+  assert.equal(partialRefund.paymentStatus, "PARTIALLY_REFUNDED");
+  assert.equal((await prisma.productionJob.findUniqueOrThrow({ where: { id: job.id } })).status, "QUEUED");
+
+  const fullRefund = await processShopifyRefund({
+    connection: {
+      id: session.connection.id,
+      tenantId: session.connection.tenantId,
+      shopDomain: session.connection.shopDomain,
+    },
+    webhookEventId: `s12-${runId}-full-refund`,
+    refund: {
+      externalRefundId: `gid://shopify/Refund/${Date.now()}52`,
+      externalOrderId: orderInput.externalOrderId,
+      createdAt: new Date(),
+      lines: [{ externalLineItemId: orderInput.lines[0].externalLineItemId, quantity: 1 }],
+    },
+  });
+  assert.equal(fullRefund.disposition, "refunded");
+  assert.equal(fullRefund.paymentStatus, "REFUNDED");
+  assert.equal((await prisma.productionJob.findUniqueOrThrow({ where: { id: job.id } })).status, "CANCELLED");
+  const refundedOrder = await prisma.order.findUniqueOrThrow({ where: { id: first.orderId } });
+  assert.equal(refundedOrder.status, "CANCELLED");
+
+  const cancellationAfterRefund = await processShopifyOrderCancellation({
+    connection: {
+      id: session.connection.id,
+      tenantId: session.connection.tenantId,
+      shopDomain: session.connection.shopDomain,
+    },
+    webhookEventId: `s12-${runId}-cancelled`,
+    cancellation: {
+      externalOrderId: orderInput.externalOrderId,
+      externalOrderLabel: orderInput.externalOrderLabel,
+      financialStatus: "refunded",
+      cancelledAt: new Date(),
+    },
+  });
+  assert.equal(cancellationAfterRefund.disposition, "cancelled");
+
+  const replayAfterCancellation = await processShopifyPaidOrder({
+    connection: {
+      id: session.connection.id,
+      tenantId: session.connection.tenantId,
+      shopDomain: session.connection.shopDomain,
+    },
+    webhookEventId: `s12-${runId}-late-paid-replay`,
+    order: orderInput,
+  });
+  assert.equal(replayAfterCancellation.createdJobCount, 0);
+  assert.equal((await prisma.order.findUniqueOrThrow({ where: { id: first.orderId } })).status, "CANCELLED");
 
   const otherConnection = await prisma.storefrontConnection.findFirst({
     where: { id: { not: session.connection.id }, status: "ACTIVE", disconnectedAt: null },
@@ -220,6 +318,9 @@ try {
     wrongShopCreatesNoOutput: true,
     snapshotV2ExportsSafeSvg: true,
     readyExportCreatesOneUsageEvent: true,
+    usageEventDeliveryIsLeasedAndIdempotent: true,
+    partialAndFullRefundsStopSafeProduction: true,
+    cancelledOrderHistorySurvivesPaidReplay: true,
     buyerIdentityNotCopied: true,
     serverOnlyIssueTable: true,
   }));

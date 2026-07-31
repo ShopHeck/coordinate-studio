@@ -9,6 +9,11 @@ const numericIdSchema = z.union([
 ]).transform(String);
 const designReferenceSchema = z.string().regex(/^csd_[A-Za-z0-9_-]{32,72}$/);
 
+const orderIdentitySchema = z.object({
+  id: numericIdSchema,
+  admin_graphql_api_id: z.string().regex(/^gid:\/\/shopify\/Order\/\d+$/).optional(),
+});
+
 const propertySchema = z.object({
   name: z.string().max(255),
   value: z.union([z.string(), z.number(), z.boolean()]).nullable(),
@@ -45,15 +50,62 @@ export const shopifyPaidOrderPayloadSchema = z.object({
   }
 });
 
+export const shopifyCancelledOrderPayloadSchema = orderIdentitySchema.extend({
+  name: z.string().trim().min(1).max(100).optional(),
+  financial_status: z.string().trim().min(1).max(40).nullable().optional(),
+  cancelled_at: z.string().datetime({ offset: true }).nullable().optional(),
+}).passthrough();
+
+const refundedLineSchema = z.object({
+  line_item_id: numericIdSchema,
+  quantity: z.number().int().positive().max(10_000),
+}).passthrough();
+
+export const shopifyRefundPayloadSchema = z.object({
+  id: numericIdSchema,
+  order_id: numericIdSchema,
+  created_at: z.string().datetime({ offset: true }).nullable().optional(),
+  refund_line_items: z.array(refundedLineSchema).max(500),
+}).passthrough();
+
 export type NormalizedShopifyPaidOrder = ReturnType<typeof normalizeShopifyPaidOrder>;
 export type NormalizedShopifyPaidLine = NormalizedShopifyPaidOrder["lines"][number];
+export type NormalizedShopifyOrderCancellation = ReturnType<typeof normalizeShopifyOrderCancellation>;
+export type NormalizedShopifyRefund = ReturnType<typeof normalizeShopifyRefund>;
 
 export function parseShopifyWebhookJson(rawBody: string) {
   const losslessIdentifiers = rawBody.replace(
-    /("(?:id|product_id|variant_id)"\s*:\s*)(\d{16,})(?=\s*[,}])/g,
+    /("(?:id|order_id|line_item_id|product_id|variant_id)"\s*:\s*)(\d{16,})(?=\s*[,}])/g,
     '$1"$2"',
   );
   return JSON.parse(losslessIdentifiers) as unknown;
+}
+
+function orderGid(id: string, adminGid?: string) {
+  return adminGid ?? `gid://shopify/Order/${id}`;
+}
+
+export function normalizeShopifyOrderCancellation(input: unknown) {
+  const payload = shopifyCancelledOrderPayloadSchema.parse(input);
+  return {
+    externalOrderId: orderGid(payload.id, payload.admin_graphql_api_id),
+    externalOrderLabel: payload.name ?? null,
+    financialStatus: payload.financial_status?.toLowerCase() ?? null,
+    cancelledAt: payload.cancelled_at ? new Date(payload.cancelled_at) : null,
+  };
+}
+
+export function normalizeShopifyRefund(input: unknown) {
+  const payload = shopifyRefundPayloadSchema.parse(input);
+  return {
+    externalRefundId: `gid://shopify/Refund/${payload.id}`,
+    externalOrderId: orderGid(payload.order_id),
+    createdAt: payload.created_at ? new Date(payload.created_at) : null,
+    lines: payload.refund_line_items.map((line) => ({
+      externalLineItemId: `gid://shopify/LineItem/${line.line_item_id}`,
+      quantity: line.quantity,
+    })),
+  };
 }
 
 export function normalizeShopifyPaidOrder(input: unknown) {

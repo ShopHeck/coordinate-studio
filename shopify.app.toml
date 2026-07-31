@@ -34,3 +34,13 @@ uri = "https://staging-studio.ourcoordinates.com/api/webhooks/storefront/shopify
 topics = ["orders/paid"]
 uri = "https://staging-studio.ourcoordinates.com/api/webhooks/storefront/shopify"
 include_fields = ["id", "admin_graphql_api_id", "name", "currency", "current_subtotal_price", "current_total_price", "financial_status", "processed_at", "line_items"]
+
+[[webhooks.subscriptions]]
+topics = ["orders/cancelled"]
+uri = "https://staging-studio.ourcoordinates.com/api/webhooks/storefront/shopify"
+include_fields = ["id", "admin_graphql_api_id", "name", "financial_status", "cancelled_at"]
+
+[[webhooks.subscriptions]]
+topics = ["refunds/create"]
+uri = "https://staging-studio.ourcoordinates.com/api/webhooks/storefront/shopify"
+include_fields = ["id", "order_id", "created_at", "refund_line_items"]

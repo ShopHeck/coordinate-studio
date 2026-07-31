@@ -25,6 +25,7 @@ Legend: **Public** = anonymous; **Owner** = customer-owned/guest token; **Staff*
 | `/dashboard/production` | Operator+ | Dynamic/paginated | Production queue, Shopify paid-line review issues, and state changes | Shopify 10 functional |
 | `/dashboard/products` | Staff with `catalog:manage` | Dynamic/no-store | Standalone Shopify connection plus the shared import, per-variant calibration, approval, readiness, and publication workflow | Shopify 8 functional |
 | `/dashboard/privacy` | Owner/admin with `privacy:manage` | Dynamic/no-store | Hashed privacy request evidence, deadlines, review/legal-hold/completion state | Shopify 11 local |
+| `/dashboard/operations` | Owner/admin with `operations:read` | Dynamic/no-store | Redacted webhook, billing, queue, privacy, and production launch signals | Shopify 12 local |
 | `/dashboard/templates` | Owner/admin/designer | Dynamic | Versioned template administration | 1 shell, 6 functional |
 | `/dashboard/settings` | Owner/admin | Dynamic | Brand, staff, locations, production settings | 1 shell, 6 functional |
 | `/kiosk/[locationId]` | Device/Public session | Dynamic/no-store | Touch-first session | 1 shell, 7 functional |
@@ -34,6 +35,7 @@ Legend: **Public** = anonymous; **Owner** = customer-owned/guest token; **Staff*
 | `/data-deletion` | Public | Static legal content | Access/deletion request instructions | Shopify 11 local |
 | `/api/v1/privacy/requests/[requestId]/export` | Owner/admin with `privacy:manage` | Dynamic/private download | Verified private compliance export artifact | Shopify 11 development-accepted |
 | `/api/internal/workers/privacy` | Vercel cron with server bearer | Dynamic/no-store | Durable export, media purge, and 90/180-day retention batch | Shopify 11 development-accepted |
+| `/api/internal/workers/shopify-billing` | Vercel cron with server bearer | Dynamic/no-store | Leased App Events delivery and canonical subscription reconciliation | Shopify 12 local |
 
 ## Route boundary rules
 

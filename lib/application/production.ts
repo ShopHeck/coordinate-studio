@@ -2,6 +2,7 @@ import "server-only";
 
 import { getServerEnv } from "@/lib/config/env";
 import { assertShopifyEntitlement } from "@/lib/application/shopify-billing";
+import { attemptImmediateShopifyUsageDelivery } from "@/lib/application/shopify-billing-worker";
 import {
   getProductionExportSource,
   markProductionFileFailed,
@@ -72,7 +73,10 @@ export async function createProductionSvgExport(input: {
       contentType: "image/svg+xml",
     },
   });
-  if (reserved.file.status === "READY") return reserved.file;
+  if (reserved.file.status === "READY") {
+    await attemptImmediateShopifyUsageDelivery(reserved.file.id);
+    return reserved.file;
+  }
 
   try {
     await store.uploadImmutable({
@@ -101,10 +105,12 @@ export async function createProductionSvgExport(input: {
       throw new ProductionExportServiceError("PRODUCTION_STORAGE_UNAVAILABLE");
     }
   }
-  return markProductionFileStored({
+  const stored = await markProductionFileStored({
     tenantId: input.tenantId,
     fileId: reserved.file.id,
     actorUserId: input.actorUserId,
     usageMeterHandle: getServerEnv().SHOPIFY_EXPORT_METER_HANDLE,
   });
+  await attemptImmediateShopifyUsageDelivery(stored.id);
+  return stored;
 }

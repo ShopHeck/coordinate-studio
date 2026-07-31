@@ -1,7 +1,7 @@
 # Shopify App Pricing foundation delivery
 
 **Date:** July 29, 2026  
-**Status:** Development-accepted foundation; not production-enabled
+**Status:** Sprint 12 delivery implemented; provider acceptance not production-enabled
 
 ## What is complete
 
@@ -16,7 +16,14 @@
 - Server-owned product/staff/location/kiosk/export entitlement policy.
 - `off`, `observe`, and `enforce` rollout modes; development defaults to
   `observe`.
-- One idempotent pending usage event per ready Shopify production SVG.
+- One idempotent usage event per ready Shopify production SVG.
+- Short-lived App Events authentication with no stored bearer token.
+- A stable 46-character provider idempotency digest derived from the internal
+  export ledger key; no merchant or buyer data enters the event.
+- Immediate post-commit delivery plus lease expiry, optimistic attempt guards,
+  bounded retries, dead letters, and a daily authenticated fallback worker.
+- Periodic canonical Partner API reconciliation for plan changes that do not
+  produce a welcome redirect.
 - No Shopify usage event for previews, failed files, browser actions, or direct
   Coordinate Studio orders.
 - RLS and browser-role revocation for subscription and usage tables.
@@ -27,8 +34,8 @@
   development.
 - Schema/RLS/revocation smoke test passed.
 - Active, no-plan, and unknown-plan synchronization flow passed.
-- Existing Sprint 10 paid-order regression passed with the new assertion that
-  repeated ready-file commits create one usage event.
+- Existing Sprint 10 paid-order regression covers one committed event, leased
+  delivery, refund/cancellation safety, and late paid replay.
 - TypeScript, Prisma validation, focused unit tests, and lint pass.
 
 ## External steps still required
@@ -41,10 +48,13 @@
    in a non-production environment.
 4. Approve the public Starter, Studio, and Scale pricing/trial/overage policy;
    then create the public plans without guessing commercial terms.
-5. Implement App Events authentication/delivery and durable retries from the
-   internal usage ledger.
-6. Reconcile delivered events against Partner API usage.
-7. Set staging to `enforce`, prove denial and upgrade recovery, then repeat the
+5. Release the billing worker to staging and confirm Shopify accepts one
+   no-charge App Event.
+6. Confirm the event is billable in Shopify Dev Dashboard logs and reconcile
+   the quantity against Partner API subscription usage. A `202` alone is not
+   sufficient evidence.
+7. Rehearse retry and dead-letter recovery, then set staging to `enforce`,
+   prove denial and upgrade recovery, and repeat the
    promotion decision for production.
 
 Do not set production to `enforce` and do not attest billing readiness until

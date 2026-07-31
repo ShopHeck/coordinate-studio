@@ -23,7 +23,7 @@ export function OperatorShell({
       <SiteHeader />
       <section className="route-shell operator-route">
         <div className="operator-context">
-          <Badge>Sprint 5 · live operations</Badge>
+          <Badge>Production workspace</Badge>
           <span>{actor.tenantName}</span>
           <span>{actor.role.replaceAll("_", " ").toLowerCase()}</span>
         </div>
@@ -36,6 +36,7 @@ export function OperatorShell({
           <Link href="/dashboard/production">Production queue</Link>
           <Link href="/dashboard/products">Products</Link>
           <Link href="/dashboard/privacy">Privacy</Link>
+          <Link href="/dashboard/operations">Operations</Link>
         </nav>
         {children}
       </section>

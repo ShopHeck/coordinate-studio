@@ -162,7 +162,27 @@ For every line carrying `_coordinate_studio_design`, the reducer requires an app
 
 Webhook ID, `(connection, externalOrder)`, `(order, externalLine)`, and one-job-per-item uniqueness make retries/reordering idempotent. Shopify-sourced orders have nullable buyer contact and `PROVIDER_MANAGED` fulfillment; fabricated customer records are prohibited by a database constraint. Paid-event replay cannot reactivate cancelled work.
 
-The hosted two-store acceptance command is `infisical-agent-run -- npm run test:shopify-sprint10`. The Partner-owned production app and dedicated review store now pass real checkout delivery with the exact minimum grant; Shopify monitoring reports the signed paid-order delivery successful, and the database records one immutable item/job with no issues or buyer identity/address fields. Shopify still marks the protected-data review incomplete, so the truthful questionnaire remains gated on privacy/retention/compliance implementation. `orders/cancelled` and refund topics are intentionally absent until reducers exist that preserve completed history.
+The hosted two-store acceptance command is `infisical-agent-run -- npm run test:shopify-sprint10`. The Partner-owned production app and dedicated review store pass real checkout delivery with the exact minimum grant; Shopify monitoring reports the signed paid-order delivery successful, and the database records one immutable item/job with no buyer identity/address fields. Sprint 12 adds field-limited `orders/cancelled` and `refunds/create` reducers. Cumulative refunds cancel only safely stoppable jobs, active/completed work receives an operator warning, and late paid replay cannot reactivate cancelled history. These new topics require a released staging version and real delivery evidence before production release.
+
+### Sprint 12 billing and submission operations
+
+A stored production-ready Shopify export now enters a leased dispatcher. The
+worker obtains a short-lived App Events token from the server-only app
+credential, hashes the internal ledger key into Shopify's 64-character limit,
+sends only shop ID, meter handle, timestamp, idempotency key, and quantity, and
+uses bounded retries/dead letters. Delivery is attempted immediately after the
+immutable export and ledger commit; a daily authenticated worker retries
+failures and reconciles subscription drift within the current Vercel plan.
+Shopify's `202` acknowledgement marks the
+internal delivery only; the staging rehearsal separately requires a billable
+App Billing Event in Dev Dashboard logs.
+
+The same authenticated worker refreshes stale subscription state daily
+through the canonical Partner API so cancellation, freeze, expiry, downgrade,
+and reinstall changes do not rely only on redirect parameters. `/dashboard/operations`
+surfaces tenant-scoped stable failure codes and queue counts without raw webhook
+bodies, credentials, buyer data, addresses, or coordinates. Infrastructure and
+strict submission preflights are documented in the staging rehearsal runbook.
 
 ### Privacy compliance foundation
 

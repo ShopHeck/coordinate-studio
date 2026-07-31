@@ -114,11 +114,14 @@ subscription projection.
 - Production needs a separately scoped Partner API client and separate
   environment configuration.
 - Usage billing is not accepted until one real App Events API event, durable
-  retry, and Partner API usage reconciliation pass.
+  retry/dead-letter recovery, a billable Dev Dashboard log, and Partner API
+  usage reconciliation pass. Shopify's `202` acknowledgement is receipt only.
 
 ## Shopify references
 
 - [Shopify App Pricing](https://shopify.dev/docs/apps/launch/billing/shopify-app-pricing)
 - [Public and private plans](https://shopify.dev/docs/apps/launch/billing/shopify-app-pricing/plans)
 - [Active Subscription Partner API](https://shopify.dev/docs/api/partner/latest/active-subscription)
+- [App Events API](https://shopify.dev/docs/api/app-events)
+- [Set up usage charges](https://shopify.dev/docs/apps/launch/billing/shopify-app-pricing/subscription-billing/setup-usage-charges)
 - [App review billing tests](https://shopify.dev/docs/apps/launch/app-store-review/pass-app-review#test-your-apps-billing-system)
