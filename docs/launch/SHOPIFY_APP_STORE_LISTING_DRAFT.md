@@ -45,10 +45,15 @@ After a personalized order is paid, Coordinate Studio creates an immutable produ
 
 ## Pricing section handoff
 
-Create and approve Starter, Studio, and Scale inside Shopify App Pricing. The
-submission form must state every recurring charge, trial, included usage,
-usage-meter rate, and plan limit. The repository's server-owned entitlements
-must match those approved terms before staging enforcement is enabled.
+Starter, Studio, and Scale are created inside Shopify App Pricing at the
+approved monthly prices and 14-day trials. Their English display names and
+three factual top features are saved in the submission form. Shopify's
+outside-billing attestation remains unchecked.
+
+Do not describe included exports or overage prices as active billing until the
+`production_ready_export` meter can be created and its graduated tiers are
+saved. The repository's server-owned entitlements and runtime mappings must
+match the final Shopify contract before enforcement is enabled.
 
 ## Required media
 

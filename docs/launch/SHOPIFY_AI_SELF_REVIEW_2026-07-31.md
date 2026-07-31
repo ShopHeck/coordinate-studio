@@ -34,14 +34,15 @@ claims. Final media and Partner Dashboard entry do not yet exist.
 
 ⚠️ **1.2.2 Implement Shopify App Pricing or the Shopify Billing API correctly**
 
-**Why this needs attention:** Code uses Shopify App Pricing, but public plan
-handles, prices, trial terms, welcome links, Partner authority, and the real
-usage meter have not completed staging acceptance.
+**Why this needs attention:** Code uses Shopify App Pricing and the public
+recurring plans now exist, but the real usage meter and complete lifecycle have
+not completed acceptance.
 
-**What was detected:** Server-side Partner API verification, allowlisted plan
-mapping, Shopify-hosted pricing links, usage-event delivery, and fail-closed
-entitlements exist. Only the private no-charge development plan has been
-accepted end to end.
+**What was detected:** Shopify saved the approved Starter, Studio, and Scale
+monthly prices, 14-day trials, `/shopify` redirects, and listing disclosures.
+The exact `production_ready_export` meter failed account creation with a
+generic Shopify error, and only the private no-charge development plan has
+been accepted end to end.
 
 ⚠️ **1.2.3 Allow pricing plan changes**
 
@@ -50,8 +51,8 @@ denial, and recovery behavior must be proven with real Shopify contracts.
 
 **What was detected:** Merchants can open Shopify's hosted plan page and refresh
 canonical subscription state without contacting support or reinstalling. The
-complete lifecycle matrix remains unexecuted because public plans are not
-configured.
+three public recurring plans are configured, but the complete public-plan
+lifecycle matrix remains unexecuted.
 
 ## ❌ Requirements that are likely failing
 

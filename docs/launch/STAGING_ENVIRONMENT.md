@@ -52,7 +52,7 @@ Production remains on `https://studio.ourcoordinates.com` and the separately ide
 
 ## Remaining staging gates
 
-- Approve and configure public-app Starter/Studio/Scale plans plus the `production_ready_export` meter, then run the public app's organization-owned development-store contracts through decline, upgrade, downgrade, cancellation, recovery, reinstall, and App Billing Event log validation in `observe`. The separate staging app remains the application/worker/isolation rehearsal and must not be misrepresented as a public App Pricing authority.
+- The approved public-app Starter/Studio/Scale recurring plans now exist. Resolve Shopify's `production_ready_export` meter-creation error, configure the graduated usage tiers, promote the exact public mappings, then run the public app's organization-owned development-store contracts through decline, upgrade, downgrade, cancellation, recovery, reinstall, and App Billing Event log validation in `observe`. The separate staging app remains the application/worker/isolation rehearsal and must not be misrepresented as a public App Pricing authority.
 - Trigger and verify real Shopify mandatory compliance deliveries and inspect Shopify/Vercel delivery logs.
 - Complete a full selected-product import, physical calibration, theme-block, location, approval, cart, paid-order, immutable-job, and SVG round trip with synthetic staging fixtures.
 - Rehearse the new cancellation/refund subscriptions and prove active/completed production history is preserved.

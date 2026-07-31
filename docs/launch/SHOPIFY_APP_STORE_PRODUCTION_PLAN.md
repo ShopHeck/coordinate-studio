@@ -158,10 +158,13 @@ The work is ordered by dependency. Do not begin listing production or submit for
 plan-handle mapping, embedded plan/usage visibility, server entitlement gates,
 the export-keyed usage ledger, leased App Events dispatcher, bounded retries,
 dead letters, and periodic canonical reconciliation are implemented. The
-launch plans, prices, welcome links, staging/production Partner authority, real
-upgrade/downgrade/cancel acceptance, billable Dev Dashboard event evidence,
-and production `enforce` mode remain open. `observe` is intentional until those
-external gates pass.
+approved public Starter, Studio, and Scale recurring plans, prices, 14-day
+trials, `/shopify` redirects, monthly default, and factual listing disclosures
+are saved in Shopify. Shopify's generic event-handle creation error still
+blocks the `production_ready_export` meter and graduated usage tiers.
+Staging/production Partner authority, real upgrade/downgrade/cancel acceptance,
+billable Dev Dashboard event evidence, and production `enforce` mode remain
+open. `observe` is intentional until those external gates pass.
 
 ### Milestone 6 — Compliance, security, and operations
 

@@ -6,7 +6,7 @@
 **Public app ID:** `403999752193`  
 **Review store:** `coordinate-studio-review.myshopify.com`  
 **Installed Shopify Admin handle:** `coordinate-studio-1`  
-**Status:** No-charge Shopify contract and Partner API verification active in Development; public launch contract prepared but not approved or created
+**Status:** Public recurring plans created; usage meter and lifecycle acceptance pending
 
 ## Acceptance invariant
 
@@ -61,6 +61,22 @@ GID. Billing enforcement remains `observe` until the full lifecycle passes.
   existing private Studio mapping. Shopify returned `ACTIVE`,
   `EVERY_30_DAYS`, no pending plan, and no scheduled cancellation while
   Coordinate Studio remained in `observe`.
+- On July 31, the owner approved the launch pricing. Shopify saved the public
+  handles `starter`, `studio`, and `scale` at $29, $79, and $199 per month,
+  respectively, each with a 14-day trial, `/shopify` redirect, and free
+  Partner/development-store testing. The App Pricing default is monthly.
+- The English listing now shows all three public plans with matching display
+  names and the approved factual product/export/location or kiosk features.
+  The outside-Shopify billing attestation remains unchecked.
+- Shopify rejected creation of the exact `production_ready_export` meter with
+  its generic `Error creating event handle` response on two independent form
+  attempts, including after Starter existed. The incomplete meter draft was
+  removed before saving, so the public plans currently contain recurring
+  charges only. Usage pricing is not accepted or active.
+- Development Infisical remains in `observe`, but its public plan and meter
+  mappings did not yet match the new account configuration during the
+  post-creation boolean-only validation. No secret values were displayed or
+  changed.
 
 ## Reversible setup sequence
 
@@ -120,9 +136,8 @@ reinstall, recovery, and metered usage.
 
 ## Promotion gates
 
-- Do not create public plans until monthly/yearly prices, trial policy,
-  overage policy, refund language, and the Starter/Studio/Scale feature matrix
-  are approved.
+- Do not change the approved public recurring prices, trials, or feature
+  disclosures without a new owner approval.
 - Do not check the listing option for charging outside Shopify Billing.
 - Do not enable production enforcement from the private-plan happy path alone.
 - Staging must also prove denial, upgrade recovery, cancellation, and reinstall.

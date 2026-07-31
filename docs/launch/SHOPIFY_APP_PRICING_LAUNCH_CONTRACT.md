@@ -4,12 +4,12 @@
 
 **Authority:** Shopify App Pricing for public app `403999752193`
 
-**Status:** Recommended commercial terms; owner approval required before plan creation
+**Status:** Owner-approved recurring plans created; usage meter blocked by Shopify
 
 ## Verified account state
 
-The live English App Store submission form currently reports **0 public plans
-plus 1 private plan**. Shopify App Pricing is selected and the existing private
+The live English App Store submission form now reports **3 public plans plus 1
+private plan**. Shopify App Pricing is selected and the existing private
 `shopify-test` plan has already passed the first no-charge contract and Partner
 API verification on `coordinate-studio-review.myshopify.com`.
 
@@ -18,8 +18,19 @@ Shopify returned the mapped Studio contract as active, billed every 30 days,
 with no pending plan, no scheduled cancellation, and application enforcement
 still in `observe`.
 
-No public price, trial, usage rate, or outside-Shopify billing attestation was
-created or changed while preparing this contract.
+On July 31, the owner approved the launch terms. Shopify saved public plan
+handles `starter`, `studio`, and `scale` with monthly prices of $29, $79, and
+$199, 14-day trials, `/shopify` redirects, and free Partner/development-store
+testing. The default pricing frequency is monthly. The English listing now
+contains the matching display names and three factual feature disclosures per
+plan. The outside-Shopify billing attestation remains unchecked.
+
+The recurring plans do not yet contain usage charges. Shopify returned
+`Error creating event handle` for the exact approved
+`production_ready_export` handle both before and after the Starter plan was
+saved. The editor then returned `Error saving plan` when the unsaved meter was
+attached. The incomplete meter draft was removed before the recurring plan was
+saved, so no public plan currently implies that overage billing is active.
 
 ## Recommended v1 plans
 
@@ -35,29 +46,35 @@ a monthly cycle.
 
 The product, staff, location, kiosk, and included-export limits already match
 the server-owned entitlements in `lib/domain/billing/shopify-app-pricing.ts`.
-Recurring price, trial, included usage, and overage rates remain Shopify-owned
-commercial configuration and must be compared manually before saving.
+Recurring price and trial now match the Shopify-owned contract. Included usage
+and overage rates remain pending Shopify-owned commercial configuration and
+must be compared manually before their eventual save.
 
 ## Plan configuration contract
 
-For each public plan in **Pricing details → Manage → Public plans → Add**:
+The following recurring configuration is complete for every public plan in
+**Pricing details → Manage → Public plans**:
 
 1. Select monthly recurring billing.
 2. Enter the approved monthly price and a 14-day free trial.
 3. Use `/shopify` as the welcome link.
-4. Add the `production_ready_export` usage meter.
-5. Configure the plan's included units and additional-export rate exactly as
-   approved above.
-6. Save the billing model, then add the English display name and these factual
+4. Save the billing model, then add the English display name and these factual
    top features:
    - Starter: 3 personalized products; 50 ready SVG exports; one location.
    - Studio: 25 personalized products; 500 ready SVG exports; kiosk mode.
    - Scale: 100 personalized products; 2,500 ready SVG exports; 10 locations.
-7. Record Shopify's actual plan/item handles. Map them to
+5. Record Shopify's actual plan/item handles. Map them to
    `SHOPIFY_STARTER_PLAN_HANDLE`, `SHOPIFY_STUDIO_PLAN_HANDLE`, and
    `SHOPIFY_SCALE_PLAN_HANDLE` only through the approved secret-management
    workflow. Do not infer handles from display names.
-8. Do not select approval to charge outside Shopify Billing.
+6. Do not select approval to charge outside Shopify Billing.
+
+The remaining billing-model work is to add the
+`production_ready_export` usage meter and configure the included units and
+additional-export rates exactly as approved above after Shopify resolves the
+meter-creation error. The plan handles are non-secret account identifiers, but
+the runtime mappings must still be promoted through the approved
+secret-management workflow before public-plan lifecycle acceptance.
 
 Shopify permits an organization-owned development store to select every plan
 at an effective recurring and usage price of $0. That contract is still real
