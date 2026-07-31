@@ -6,7 +6,7 @@
 **Public app ID:** `403999752193`  
 **Review store:** `coordinate-studio-review.myshopify.com`  
 **Installed Shopify Admin handle:** `coordinate-studio-1`  
-**Status:** No-charge Shopify contract and Partner API verification active in Development
+**Status:** No-charge Shopify contract and Partner API verification active in Development; public launch contract prepared but not approved or created
 
 ## Acceptance invariant
 
@@ -50,6 +50,17 @@ GID. Billing enforcement remains `observe` until the full lifecycle passes.
   Development Partner credential was copied into Production.
 - No public plan, public price, usage meter, outside-Shopify billing
   attestation, or production enforcement change was made.
+- On July 31, the live English App Store submission form was rechecked and
+  still reported **0 public plans plus 1 private plan**. The editable launch
+  recommendation is recorded in `SHOPIFY_APP_PRICING_LAUNCH_CONTRACT.md`.
+- Shopify's current no-charge testing supports every eligible public plan on a
+  development store owned by the same Partner organization. Real plan testing
+  must use the public Coordinate Studio app; the separately isolated staging
+  app is not a substitute public App Pricing authority.
+- The extended lifecycle harness passed a live `refresh` stage against the
+  existing private Studio mapping. Shopify returned `ACTIVE`,
+  `EVERY_30_DAYS`, no pending plan, and no scheduled cancellation while
+  Coordinate Studio remained in `observe`.
 
 ## Reversible setup sequence
 
@@ -79,7 +90,7 @@ GID. Billing enforcement remains `observe` until the full lifecycle passes.
    infisical-agent-run -- npm run accept:shopify-billing -- \
      --tenant=shopify-coordinate-studio-review-02f8b504de70 \
      --shop=coordinate-studio-review.myshopify.com \
-     --expected-plan=studio
+     --stage=refresh --expected-plan=studio
    ```
 
 10. Verify the embedded billing card reports the same plan and an active or
@@ -87,21 +98,25 @@ GID. Billing enforcement remains `observe` until the full lifecycle passes.
 
 The harness refuses production, requires `observe`, binds the request to the
 existing active Shopify connection, queries the Partner API once, rejects an
-unknown or mismatched plan handle, and only then stores the allowlisted
-subscription projection.
+unknown or mismatched current/pending plan, and only then stores the allowlisted
+subscription projection. Its stage assertions cover first acceptance, refresh,
+decline, upgrade, pending downgrade, scheduled/completed cancellation,
+reinstall, recovery, and metered usage.
 
 ## Lifecycle acceptance matrix
 
 | Case | Shopify action | Required Coordinate Studio result |
 |---|---|---|
-| First acceptance | Select the authorized no-charge plan | Welcome redirect, Partner API active contract, recognized plan |
+| First acceptance | Select the authorized no-charge public plan | Welcome redirect, Partner API active contract, recognized plan; `--stage=first --expected-plan=...` |
 | Refresh | Use **Refresh verified plan** | Same active contract; no duplicate authority or usage |
-| Upgrade | Select a higher configured plan | Verified entitlement increase after Partner API sync |
-| Downgrade | Select a lower configured plan | Pending update shown; no early entitlement assumption |
-| Cancel at cycle end | Schedule cancellation | `cancelAtEndOfCycle` shown while current access remains verified |
-| Cancellation | Allow contract to end | Partner API returns no active contract; paid features fail closed in enforce test |
-| Reinstall | Reinstall and select a plan | Fresh trusted connection; no stale subscription authority |
-| Recovery | Select an active plan after denial | Partner API sync restores only the mapped entitlements |
+| Decline | Decline the first public plan approval | Partner API returns no active contract; `--stage=declined` grants no paid authorization |
+| Upgrade | Select a higher configured plan | Verified entitlement increase after `--stage=upgrade --expected-plan=...` |
+| Downgrade | Select a lower configured plan | `--stage=downgrade` requires both current and pending plan matches; no early entitlement assumption |
+| Cancel at cycle end | Schedule cancellation | `--stage=cancel-scheduled` requires `cancelAtEndOfCycle=true` while current access remains verified |
+| Cancellation | Allow contract to end | `--stage=canceled` requires no active contract; paid features fail closed in enforce test |
+| Reinstall | Reinstall and select a plan | `--stage=reinstall` requires fresh trusted connection and current recognized plan |
+| Recovery | Select an active plan after denial | `--stage=recovery` restores only the mapped entitlements |
+| Usage | Generate one committed ready SVG | `--stage=usage` requires the configured meter and minimum Partner API usage quantity |
 
 ## Promotion gates
 

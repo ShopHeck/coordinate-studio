@@ -16,14 +16,23 @@ config({ quiet: true });
 type PlanKey = "starter" | "studio" | "scale";
 
 function parseArguments() {
-  const allowed = new Set(["tenant", "shop", "expected-plan"]);
+  const allowed = new Set([
+    "tenant",
+    "shop",
+    "stage",
+    "expected-plan",
+    "expected-pending-plan",
+    "expected-usage-at-least",
+  ]);
   const parsed = new Map<string, string>();
   for (const argument of process.argv.slice(2)) {
     const match = argument.match(/^--([a-z-]+)=(.+)$/);
     if (!match || !allowed.has(match[1])) {
       throw new Error(
         "USAGE: --tenant=tenant-slug --shop=store.myshopify.com "
-        + "[--expected-plan=starter|studio|scale]",
+        + "--stage=first|refresh|declined|upgrade|downgrade|cancel-scheduled|canceled|reinstall|recovery|usage "
+        + "[--expected-plan=starter|studio|scale] "
+        + "[--expected-pending-plan=starter|studio|scale] [--expected-usage-at-least=1]",
       );
     }
     parsed.set(match[1], match[2]);
@@ -45,14 +54,44 @@ function parseArguments() {
   ) {
     throw new Error("SHOPIFY_BILLING_ACCEPTANCE_PLAN_INVALID");
   }
+  const expectedPendingPlan = parsed.get("expected-pending-plan");
+  if (
+    expectedPendingPlan
+    && expectedPendingPlan !== "starter"
+    && expectedPendingPlan !== "studio"
+    && expectedPendingPlan !== "scale"
+  ) {
+    throw new Error("SHOPIFY_BILLING_ACCEPTANCE_PENDING_PLAN_INVALID");
+  }
+  const stage = parsed.get("stage") ?? "refresh";
+  const expectedUsageAtLeastRaw = parsed.get("expected-usage-at-least");
+  const expectedUsageAtLeast = expectedUsageAtLeastRaw === undefined
+    ? undefined
+    : Number(expectedUsageAtLeastRaw);
+  if (
+    expectedUsageAtLeast !== undefined
+    && (!Number.isInteger(expectedUsageAtLeast) || expectedUsageAtLeast < 1)
+  ) {
+    throw new Error("SHOPIFY_BILLING_ACCEPTANCE_USAGE_INVALID");
+  }
   return {
     tenantSlug: tenantSlug.toLowerCase(),
     shopDomain: shopDomain.toLowerCase(),
+    stage,
     expectedPlan: expectedPlan as PlanKey | undefined,
+    expectedPendingPlan: expectedPendingPlan as PlanKey | undefined,
+    expectedUsageAtLeast,
   };
 }
 
-const { tenantSlug, shopDomain, expectedPlan } = parseArguments();
+const {
+  tenantSlug,
+  shopDomain,
+  stage: stageArgument,
+  expectedPlan,
+  expectedPendingPlan,
+  expectedUsageAtLeast,
+} = parseArguments();
 const connectionString = process.env.DATABASE_URL ?? process.env.DIRECT_URL;
 if (!connectionString) throw new Error("DATABASE_URL_REQUIRED");
 
@@ -62,13 +101,17 @@ const {
 } = await import("@/lib/application/shopify-billing");
 const { getServerEnv, requireEnv } = await import("@/lib/config/env");
 const {
-  resolveShopifyPlanKey,
-} = await import("@/lib/domain/billing/shopify-app-pricing");
+  evaluateShopifyPricingAcceptance,
+  isShopifyPricingAcceptanceStage,
+} = await import("@/lib/domain/billing/shopify-pricing-acceptance");
 const {
   shopifyAppPricingProvider,
 } = await import("@/lib/integrations/billing/shopify-app-pricing");
 
 const env = getServerEnv();
+if (!isShopifyPricingAcceptanceStage(stageArgument)) {
+  throw new Error("SHOPIFY_BILLING_ACCEPTANCE_STAGE_INVALID");
+}
 if (env.APP_ENV === "production") {
   throw new Error("SHOPIFY_BILLING_ACCEPTANCE_REFUSES_PRODUCTION");
 }
@@ -118,22 +161,19 @@ try {
     appId,
     shopId: connection.externalShopId,
   });
-  if (!activeSubscription) {
-    throw new Error("SHOPIFY_BILLING_ACCEPTANCE_NO_ACTIVE_SUBSCRIPTION");
+  if (activeSubscription) {
+    assert.equal(activeSubscription.shop.id, connection.externalShopId);
+    assert.equal(activeSubscription.shop.myshopifyDomain, shopDomain);
   }
-  assert.equal(activeSubscription.shop.id, connection.externalShopId);
-  assert.equal(activeSubscription.shop.myshopifyDomain, shopDomain);
-
-  const planKey = resolveShopifyPlanKey(
-    activeSubscription.items.map((item) => item.handle),
-    planHandles,
-  );
-  if (!planKey) {
-    throw new Error("SHOPIFY_BILLING_ACCEPTANCE_PLAN_HANDLE_UNRECOGNIZED");
-  }
-  if (expectedPlan && planKey !== expectedPlan) {
-    throw new Error("SHOPIFY_BILLING_ACCEPTANCE_PLAN_MISMATCH");
-  }
+  const expectation = evaluateShopifyPricingAcceptance({
+    stage: stageArgument,
+    subscription: activeSubscription,
+    handles: planHandles,
+    expectedPlan,
+    expectedPendingPlan,
+    usageMeterHandle: env.SHOPIFY_EXPORT_METER_HANDLE,
+    expectedUsageAtLeast,
+  });
 
   await synchronizeVerifiedShopifySubscription({
     tenantId: connection.tenantId,
@@ -148,8 +188,13 @@ try {
     },
   });
   const accepted = await getShopifyBillingView(connection.tenantId, connection.id);
-  assert.equal(accepted.subscription?.planKey, planKey);
-  assert.equal(accepted.canUsePaidFeatures, true);
+  if (expectation.subscriptionState === "active") {
+    assert.equal(accepted.subscription?.planKey, expectation.planKey);
+    assert.equal(accepted.canUsePaidFeatures, true);
+  } else {
+    assert.equal(accepted.subscription?.status, "NO_ACTIVE_PLAN");
+    assert.equal(accepted.canUsePaidFeatures, false);
+  }
   assert.equal(accepted.enforcementMode, "observe");
 
   console.log(JSON.stringify({
@@ -157,7 +202,11 @@ try {
     environment: env.APP_ENV,
     tenantSlug,
     shopDomain,
-    planKey,
+    stage: expectation.stage,
+    subscriptionState: expectation.subscriptionState,
+    planKey: expectation.planKey,
+    pendingPlanKey: expectation.pendingPlanKey,
+    usageQuantity: expectation.usageQuantity,
     subscriptionStatus: accepted.subscription?.status,
     billingPeriod: accepted.subscription?.billingPeriod,
     cancelAtEndOfCycle: accepted.subscription?.cancelAtEndOfCycle,

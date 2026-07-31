@@ -46,13 +46,13 @@ Production remains on `https://studio.ourcoordinates.com` and the separately ide
 - Submission hardening deployment `dpl_BTcVGA6YYGnL37yoKqqHv19HQY7E` retires manual shop entry, adds clean direct-link recovery, and exposes an audited storefront pause/resume control. Abuse-control deployment `dpl_FeH5NfPEe1PezmvtqM2aXkdAFPvY` adds fail-closed direct design, location, and private-download limits. Commerce-authority deployment `dpl_G35BJUz7FbWXcjRFYSH3iBFLV8Hk` explicitly restricts Stripe to persisted direct orders while preserving Shopify Ajax cart, checkout, and App Pricing authority. Shopify version `staging-submission-hardening-2026-07-31` carries the matching theme asset.
 - Browser playback of the direct App Home URL presents an honest “Open from Shopify Admin” recovery state without loading App Bridge and records zero console errors or warnings.
 - Desktop and 390 × 844 mobile playback of `/design/new` renders the complete location workflow with zero console errors/warnings; the mobile document has no horizontal overflow.
-- The complete source regression gate passes: type checking, lint, Prisma validation, production builds, 108 unit/integration tests, and 15 rendered-route tests.
+- The complete source regression gate passes: type checking, lint, Prisma validation, production builds, 113 unit/integration tests, and 15 rendered-route tests.
 - Deployment `dpl_G35BJUz7FbWXcjRFYSH3iBFLV8Hk` passes all 17 infrastructure checks. Strict submission mode passes every health and queue check and remains red only for the intentionally external App Pricing and operations-alert boundaries.
 - The July 31 local-code Shopify self-review records 31 likely passes, zero likely failures, and three human/external review items; it does not replace Shopify's automated or human review.
 
 ## Remaining staging gates
 
-- Configure a separately scoped staging Partner API client, approved App Pricing plan mapping, and `production_ready_export` meter; then pass upgrade, downgrade, cancellation, denial, recovery, reinstall, and App Billing Event log validation in `observe` before testing `enforce`.
+- Approve and configure public-app Starter/Studio/Scale plans plus the `production_ready_export` meter, then run the public app's organization-owned development-store contracts through decline, upgrade, downgrade, cancellation, recovery, reinstall, and App Billing Event log validation in `observe`. The separate staging app remains the application/worker/isolation rehearsal and must not be misrepresented as a public App Pricing authority.
 - Trigger and verify real Shopify mandatory compliance deliveries and inspect Shopify/Vercel delivery logs.
 - Complete a full selected-product import, physical calibration, theme-block, location, approval, cart, paid-order, immutable-job, and SVG round trip with synthetic staging fixtures.
 - Rehearse the new cancellation/refund subscriptions and prove active/completed production history is preserved.

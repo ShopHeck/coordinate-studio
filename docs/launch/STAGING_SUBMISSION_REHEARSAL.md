@@ -18,15 +18,19 @@ This infrastructure mode verifies the canonical staging origin, public legal
 routes, anonymous worker denial, required provider configuration, two-store
 tenant fixtures, and RLS/revocation on operational tables.
 
-After staging App Pricing plans, Partner API authority, and the
-`production_ready_export` meter are configured, run:
+After the public app's App Pricing plans, Partner API authority, and the
+`production_ready_export` meter pass no-charge acceptance on an
+organization-owned development store, run the staging worker and strict gates:
 
 ```bash
 infisical-agent-run --env staging -- npm run accept:staging-workers
 infisical-agent-run --env staging -- npm run accept:staging-submission
 ```
 
-The first command invokes both authenticated workers without printing their
+The separate staging app rehearses application, database, worker, webhook, and
+tenant-isolation behavior; Shopify's Partner API `activeSubscription` query is
+public-app-only, so the public app lifecycle evidence remains a separate
+submission gate. The first command invokes both authenticated workers without printing their
 bearer credential. The strict submission command fails on missing App Pricing,
 recent failed/stalled webhooks, durable or billing dead letters, stale usage,
 subscription synchronization errors, or overdue privacy work.
