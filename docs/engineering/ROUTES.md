@@ -14,8 +14,8 @@ Legend: **Public** = anonymous; **Owner** = customer-owned/guest token; **Staff*
 | `/order/[orderId]/confirmation` | Owner | Dynamic/no-store API | Poll webhook-verified payment/order status | 4 functional |
 | `/auth/sign-in` | Public | Dynamic | Supabase magic-link entry with safe return path | 3 functional when configured |
 | `/auth/callback` | Provider callback | Dynamic | Exchange one-time auth code and redirect safely | 3 functional when configured |
-| `/api/v1/storefront/shopify/install` | Signed standalone development launch | Dynamic/no-store | Verify install-style HMAC and preserve the shop through the current development sign-in | 6 functional; not public install target |
-| `/shopify` | Untrusted shell, then verified Shopify merchant | Raw embedded shell + static client | App Home identity bootstrap plus product search/import, per-variant calibration, render approval, readiness, and explicit publication | Shopify 8 functional; live Storage acceptance pending |
+| `/api/v1/storefront/shopify/install` | Legacy bookmark | Dynamic/no-store | Redirect to App Home without accepting shop or tenant authority | Retired standalone path |
+| `/shopify` | Untrusted shell, then verified Shopify merchant | Raw embedded shell + static client | App Home identity bootstrap, billing, availability control, product import/calibration, and publication | Shopify submission candidate |
 | `/account` | Signed in | Dynamic | Customer overview | 1 shell |
 | `/account/designs` | Signed in | Dynamic | Tenant-scoped claimed designs | 3 functional |
 | `/account/orders` | Signed in | Dynamic | Tenant-scoped owned order history/status | 4 functional |
@@ -23,7 +23,7 @@ Legend: **Public** = anonymous; **Owner** = customer-owned/guest token; **Staff*
 | `/dashboard/orders` | Staff | Dynamic/paginated | Webhook-verified orders with production context | 5 functional |
 | `/dashboard/orders/[orderId]` | Staff | Dynamic | Review immutable snapshots, transition jobs, QC, exports, audit | 5 functional |
 | `/dashboard/production` | Operator+ | Dynamic/paginated | Production queue, Shopify paid-line review issues, and state changes | Shopify 10 functional |
-| `/dashboard/products` | Staff with `catalog:manage` | Dynamic/no-store | Standalone Shopify connection plus the shared import, per-variant calibration, approval, readiness, and publication workflow | Shopify 8 functional |
+| `/dashboard/products` | Staff with `catalog:manage` | Dynamic/no-store | Existing-connection catalog/calibration workspace; installation and reconnection start only in Shopify Admin | Shopify submission candidate |
 | `/dashboard/privacy` | Owner/admin with `privacy:manage` | Dynamic/no-store | Hashed privacy request evidence, deadlines, review/legal-hold/completion state | Shopify 11 local |
 | `/dashboard/operations` | Owner/admin with `operations:read` | Dynamic/no-store | Redacted webhook, billing, queue, privacy, and production launch signals | Shopify 12 local |
 | `/dashboard/templates` | Owner/admin/designer | Dynamic | Versioned template administration | 1 shell, 6 functional |

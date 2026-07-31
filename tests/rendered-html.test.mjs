@@ -158,6 +158,10 @@ test("serves an untrusted embedded product studio and fails closed before Shopif
   assert.match(shell, /Shopify application environment is not configured yet/i);
   assert.match(shell, /Select, calibrate, approve, publish/i);
   assert.match(shell, /Shopify-managed billing/i);
+  assert.match(shell, /Pause safely without removing the theme block/i);
+  assert.match(shell, /data-toggle-availability/i);
+  assert.match(shell, /data-embedded-launch="true"/i);
+  assert.match(shell, /href="\/favicon\.svg"/i);
   const visibleShell = shell.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
   assert.doesNotMatch(visibleShell, /untrusted\.myshopify\.com|customerEmail|accessToken|tenantId/i);
 
@@ -166,6 +170,25 @@ test("serves an untrusted embedded product studio and fails closed before Shopif
   assert.equal(bootstrap.error.code, "SHOPIFY_EMBEDDED_NOT_CONFIGURED");
   assert.equal(calibrationResponse.status, 503);
   assert.equal((await calibrationResponse.json()).error.code, "STAFF_AUTH_NOT_CONFIGURED");
+});
+
+test("retires manual Shopify installation and redirects legacy entry points to App Home", async () => {
+  const [connectResponse, installResponse, callbackResponse, signInResponse] = await Promise.all([
+    render("/api/v1/storefront/shopify/connect", { method: "POST" }),
+    render("/api/v1/storefront/shopify/install?shop=untrusted.myshopify.com"),
+    render("/api/v1/storefront/shopify/callback?shop=untrusted.myshopify.com"),
+    render("/auth/sign-in?next=/dashboard/products%3Fshopify%3Dinstall"),
+  ]);
+
+  assert.equal(connectResponse.status, 409);
+  assert.equal((await connectResponse.json()).error.code, "SHOPIFY_INSTALL_FROM_SHOPIFY_REQUIRED");
+  for (const response of [installResponse, callbackResponse]) {
+    assert.equal(response.status, 303);
+    assert.equal(new URL(response.headers.get("location")).pathname, "/shopify");
+  }
+  const signIn = await signInResponse.text();
+  assert.match(signIn, /Customer account/i);
+  assert.doesNotMatch(signIn, /Sign in, then connect your store|choose the Coordinate Studio business/i);
 });
 
 test("loads the current App Bridge only on the configured embedded route", async () => {
@@ -186,7 +209,7 @@ test("loads the current App Bridge only on the configured embedded route", async
   });
   try {
     const [response, unauthenticated, unauthenticatedBilling] = await Promise.all([
-      render("/shopify"),
+      render("/shopify?shop=fixture.myshopify.com&host=fixture-host"),
       render("/api/v1/shopify/session/bootstrap", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -213,11 +236,43 @@ test("loads the current App Bridge only on the configured embedded route", async
     assert.match(html, /data-import-selected/i);
     assert.match(html, /data-billing-plan/i);
     assert.match(html, /data-sync-billing/i);
+    assert.match(html, /data-availability-status/i);
   } finally {
     for (const key of keys) {
       if (previous[key] === undefined) delete process.env[key];
       else process.env[key] = previous[key];
     }
+  }
+});
+
+test("direct App Home links recover without loading App Bridge outside Shopify", async () => {
+  const previous = process.env.DATABASE_URL;
+  const previousClientId = process.env.SHOPIFY_CLIENT_ID;
+  const previousSecret = process.env.SHOPIFY_CLIENT_SECRET;
+  const previousEnvelope = process.env.STOREFRONT_CREDENTIAL_ENCRYPTION_KEY;
+  const previousUrl = process.env.NEXT_PUBLIC_APP_URL;
+  Object.assign(process.env, {
+    SHOPIFY_CLIENT_ID: "embedded-test-client",
+    SHOPIFY_CLIENT_SECRET: "embedded-test-secret",
+    STOREFRONT_CREDENTIAL_ENCRYPTION_KEY: "embedded-test-envelope-key",
+    NEXT_PUBLIC_APP_URL: "https://app.example.com",
+    DATABASE_URL: "postgresql://test:test@127.0.0.1:5432/test",
+  });
+  try {
+    const response = await render("/shopify");
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    assert.match(html, /data-embedded-launch="false"/i);
+    assert.doesNotMatch(html, /https:\/\/cdn\.shopify\.com\/shopifycloud\/app-bridge\.js/i);
+    assert.match(html, /href="\/favicon\.svg"/i);
+    assert.match(html, /Open from Shopify Admin/i);
+    assert.doesNotMatch(html, />Verified through Shopify</i);
+  } finally {
+    if (previous === undefined) delete process.env.DATABASE_URL; else process.env.DATABASE_URL = previous;
+    if (previousClientId === undefined) delete process.env.SHOPIFY_CLIENT_ID; else process.env.SHOPIFY_CLIENT_ID = previousClientId;
+    if (previousSecret === undefined) delete process.env.SHOPIFY_CLIENT_SECRET; else process.env.SHOPIFY_CLIENT_SECRET = previousSecret;
+    if (previousEnvelope === undefined) delete process.env.STOREFRONT_CREDENTIAL_ENCRYPTION_KEY; else process.env.STOREFRONT_CREDENTIAL_ENCRYPTION_KEY = previousEnvelope;
+    if (previousUrl === undefined) delete process.env.NEXT_PUBLIC_APP_URL; else process.env.NEXT_PUBLIC_APP_URL = previousUrl;
   }
 });
 
@@ -260,7 +315,7 @@ test("rejects an invalid Shopify privacy signature before parsing or database ac
 });
 
 test("ships minimum Shopify scopes, mandatory compliance topics, app proxy, and lifecycle webhooks", async () => {
-  const [config, stagingConfig, productionConfig, nextConfig, extensionConfig, block, script, repository, privacyRoute, privacyMigration] = await Promise.all([
+  const [config, stagingConfig, productionConfig, nextConfig, extensionConfig, block, script, stylesheet, catalogManager, connectRoute, repository, privacyRoute, privacyMigration] = await Promise.all([
     readFile(new URL("../shopify.app.toml", import.meta.url), "utf8"),
     readFile(new URL("../shopify.app.staging.toml", import.meta.url), "utf8"),
     readFile(new URL("../shopify.app.production.toml", import.meta.url), "utf8"),
@@ -268,6 +323,9 @@ test("ships minimum Shopify scopes, mandatory compliance topics, app proxy, and 
     readFile(new URL("../extensions/coordinate-studio/shopify.extension.toml", import.meta.url), "utf8"),
     readFile(new URL("../extensions/coordinate-studio/blocks/coordinate-studio.liquid", import.meta.url), "utf8"),
     readFile(new URL("../extensions/coordinate-studio/assets/coordinate-studio.js", import.meta.url), "utf8"),
+    readFile(new URL("../extensions/coordinate-studio/assets/coordinate-studio.css", import.meta.url), "utf8"),
+    readFile(new URL("../components/storefront/shopify-catalog-manager.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/v1/storefront/shopify/connect/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../lib/db/storefront-design-repository.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/api/webhooks/storefront/shopify/compliance/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../prisma/migrations/20260729143000_compliance_privacy_foundation/migration.sql", import.meta.url), "utf8"),
@@ -306,6 +364,10 @@ test("ships minimum Shopify scopes, mandatory compliance topics, app proxy, and 
   assert.match(block, /data-coordinate-studio/);
   assert.match(script, /cart\/add\.js/);
   assert.ok(Buffer.byteLength(script, "utf8") <= 10_000, "theme JavaScript must remain within Shopify's asset limit");
+  assert.ok(Buffer.byteLength(stylesheet, "utf8") <= 12_000, "theme stylesheet must remain within the launch budget");
+  assert.doesNotMatch(catalogManager, /name="shopDomain"|action="\/api\/v1\/storefront\/shopify\/connect"/);
+  assert.match(connectRoute, /SHOPIFY_INSTALL_FROM_SHOPIFY_REQUIRED/);
+  assert.doesNotMatch(connectRoute, /buildShopifyAuthorizationUrl|normalizeShopifyShopDomain|createShopifyOAuthState/);
   assert.match(repository, /_coordinate_studio_design/);
   assert.doesNotMatch(script, /unitPrice|priceCents|tenantId|customerEmail|analytics/i);
 });

@@ -32,6 +32,7 @@ export const requestRateLimitPolicies = {
   storefrontPreview: { scope: "shopify-storefront-preview", limit: 120, windowMs: 60_000 },
   storefrontApproval: { scope: "shopify-storefront-approval", limit: 20, windowMs: 60_000 },
   storefrontImport: { scope: "shopify-storefront-import", limit: 10, windowMs: 5 * 60_000 },
+  storefrontConfiguration: { scope: "shopify-storefront-configuration", limit: 20, windowMs: 5 * 60_000 },
   productionExport: { scope: "production-export", limit: 10, windowMs: 60_000 },
   shopifyWebhook: { scope: "shopify-webhook", limit: 300, windowMs: 60_000 },
   shopifyComplianceWebhook: { scope: "shopify-compliance-webhook", limit: 60, windowMs: 60_000 },

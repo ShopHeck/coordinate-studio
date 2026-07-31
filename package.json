@@ -34,6 +34,8 @@
     "accept:staging-preflight": "NODE_OPTIONS='--conditions=react-server' tsx scripts/staging-preflight.ts",
     "accept:staging-submission": "NODE_OPTIONS='--conditions=react-server' tsx scripts/staging-preflight.ts --strict",
     "accept:staging-workers": "NODE_OPTIONS='--conditions=react-server' tsx scripts/staging-workers-live-acceptance.ts",
+    "accept:shopify-theme-performance": "node scripts/shopify-theme-performance-budget.mjs",
+    "check:shopify-theme": "npm run build:shopify-theme && npm run accept:shopify-theme-performance",
     "test:rate-limit-db": "node tests/request-rate-limit-database-smoke.mjs",
     "test:privacy-db": "node tests/privacy-foundation-database-smoke.mjs",
     "test:privacy-flow": "NODE_OPTIONS='--conditions=react-server' tsx tests/privacy-foundation-flow.ts",
@@ -49,7 +51,7 @@
     "db:migrate": "prisma migrate dev",
     "db:status": "prisma migrate status",
     "db:seed": "tsx prisma/seed.ts",
-    "check": "npm run typecheck && npm run lint && npm run db:validate && npm run build && npm run test"
+    "check": "npm run typecheck && npm run lint && npm run db:validate && npm run check:shopify-theme && npm run build && npm run test"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.8.0",

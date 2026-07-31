@@ -12,8 +12,8 @@ function escapeHtmlAttribute(value: string) {
     .replaceAll(">", "&gt;");
 }
 
-function documentHtml({ clientId, configured }: { clientId?: string; configured: boolean }) {
-  const appBridgeHead = clientId
+function documentHtml({ clientId, configured, embeddedLaunch }: { clientId?: string; configured: boolean; embeddedLaunch: boolean }) {
+  const appBridgeHead = clientId && embeddedLaunch
     ? `<meta name="shopify-api-key" content="${escapeHtmlAttribute(clientId)}">
     <script src="${APP_BRIDGE_URL}"></script>`
     : "";
@@ -26,13 +26,14 @@ function documentHtml({ clientId, configured }: { clientId?: string; configured:
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light">
     <title>Coordinate Studio</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/shopify-app.css">
   </head>
   <body>
-    <main class="shopify-app-home" data-shopify-app data-configured="${configured ? "true" : "false"}">
+    <main class="shopify-app-home" data-shopify-app data-configured="${configured ? "true" : "false"}" data-embedded-launch="${embeddedLaunch ? "true" : "false"}">
       <header class="shopify-app-header">
         <div class="shopify-app-brand"><span>CS</span><strong>Coordinate Studio</strong></div>
-        <div class="shopify-app-security"><span aria-hidden="true">✓</span> Verified through Shopify</div>
+        <div class="shopify-app-security"><span aria-hidden="true">✓</span><span data-security-label>${embeddedLaunch ? "Verifying Shopify session" : "Open from Shopify Admin"}</span></div>
       </header>
 
       <section class="shopify-app-content" aria-live="polite">
@@ -85,6 +86,18 @@ function documentHtml({ clientId, configured }: { clientId?: string; configured:
             </div>
           </section>
 
+          <section class="shopify-availability" aria-labelledby="shopify-availability-title">
+            <div>
+              <p class="eyebrow">Storefront control</p>
+              <h2 id="shopify-availability-title">Pause safely without removing the theme block</h2>
+              <p data-availability-message>Checking the customer personalization status…</p>
+            </div>
+            <div class="shopify-availability-action">
+              <span data-availability-status>Checking…</span>
+              <button class="shopify-button is-secondary" type="button" data-toggle-availability disabled>Pause personalization</button>
+            </div>
+          </section>
+
           <section class="shopify-onboarding" aria-labelledby="shopify-onboarding-title">
             <div>
               <p class="eyebrow">Launch path</p>
@@ -133,12 +146,15 @@ function documentHtml({ clientId, configured }: { clientId?: string; configured:
 </html>`;
 }
 
-export function GET() {
+export function GET(request: Request) {
   const readiness = integrationReadiness();
   const configured = readiness.shopify && readiness.database;
   const clientId = configured ? getServerEnv().SHOPIFY_CLIENT_ID : undefined;
+  const url = new URL(request.url);
+  const embeddedLaunch = /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i.test(url.searchParams.get("shop") ?? "")
+    && (url.searchParams.get("host")?.length ?? 0) > 0;
 
-  return new Response(documentHtml({ clientId, configured }), {
+  return new Response(documentHtml({ clientId, configured, embeddedLaunch }), {
     headers: {
       "cache-control": "private, no-store",
       "content-security-policy": "frame-ancestors https://admin.shopify.com https://*.myshopify.com",

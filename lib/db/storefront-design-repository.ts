@@ -25,6 +25,7 @@ import {
   shopifyVariantGid,
   type StorefrontDesignInput,
 } from "@/lib/domain/storefront/design-session";
+import { SHOPIFY_STOREFRONT_PERSONALIZATION_FLAG } from "@/lib/domain/storefront/availability";
 import { createGuestToken, hashGuestToken } from "@/lib/security/guest-token";
 
 type DatabaseClient = PrismaClient | Prisma.TransactionClient;
@@ -34,6 +35,7 @@ export class StorefrontDesignRepositoryError extends Error {
     | "STOREFRONT_PRODUCT_UNAVAILABLE"
     | "STOREFRONT_VARIANT_UNAVAILABLE"
     | "STOREFRONT_RENDER_UNAVAILABLE"
+    | "STOREFRONT_PERSONALIZATION_PAUSED"
     | "STOREFRONT_SESSION_NOT_FOUND"
     | "STOREFRONT_SESSION_EXPIRED"
     | "STOREFRONT_TEMPLATE_UNAVAILABLE"
@@ -88,6 +90,19 @@ async function loadReadyVariant(
     select: { connectionId: true, tenantId: true, productId: true },
   });
   if (!productLink) throw new StorefrontDesignRepositoryError("STOREFRONT_PRODUCT_UNAVAILABLE");
+
+  const availability = await prisma.featureFlag.findUnique({
+    where: {
+      tenantId_key: {
+        tenantId: productLink.tenantId,
+        key: SHOPIFY_STOREFRONT_PERSONALIZATION_FLAG,
+      },
+    },
+    select: { enabled: true },
+  });
+  if (availability?.enabled === false) {
+    throw new StorefrontDesignRepositoryError("STOREFRONT_PERSONALIZATION_PAUSED");
+  }
 
   const variantLink = await prisma.storefrontVariantLink.findFirst({
     where: {

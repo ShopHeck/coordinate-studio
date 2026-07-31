@@ -1,15 +1,13 @@
 # Shopify storefront runbook
 
-> **Current status:** the standalone development adapter remains functional, Shopify Sprints 7–9 are development-accepted, and Sprint 10 is live-accepted through a Partner-owned public app, dedicated review store, real Shopify test checkout, successful `orders/paid` delivery, and exactly one queued production job with no copied buyer identity/address fields. The full protected-data review, billing, compliance webhooks, rate limits/operations hardening, listing package, and final Shopify review remain later launch gates. The accepted target and complete gap analysis live in `docs/adr/0002-shopify-public-app-architecture.md`, `docs/launch/SHOPIFY_APP_STORE_PRODUCTION_PLAN.md`, and `docs/launch/SHOPIFY_APP_STORE_READINESS.md`.
+> **Current status:** the embedded Shopify path, calibrated product workflow, shopper/cart handoff, paid-order production, durable privacy/billing workers, cancellation/refund safety, and submission preflight are implemented. Manual shop entry and standalone OAuth initiation are retired. App Pricing lifecycle evidence, real compliance deliveries, protected-data approval, legal/listing media, and final Shopify review remain external launch gates. The accepted target and gap analysis live in `docs/adr/0002-shopify-public-app-architecture.md`, `docs/launch/SHOPIFY_APP_STORE_PRODUCTION_PLAN.md`, and `docs/launch/SHOPIFY_APP_STORE_READINESS.md`.
 
 ## Delivered boundary
 
-Shopify is Coordinate Studio's first storefront provider. The application has a reusable development adapter for:
+Shopify is Coordinate Studio's first storefront provider. The application implements:
 
-- Owner/admin OAuth initiation and callback validation
-- Fresh-HMAC standalone install-style entry at `/api/v1/storefront/shopify/install`
-- Sign-in return-path preservation plus guided connect, cancel, and reconnect states
-- Signed tenant/user OAuth state and permanent `myshopify.com` shop identity
+- Shopify-owned installation and App Bridge session-token bootstrap
+- Permanent verified `myshopify.com` identity without browser tenant authority
 - AES-256-GCM encrypted expiring offline/refresh tokens
 - GraphQL Admin API `2026-07` product, variant, and media normalization
 - Explicit selected-product imports with UUID idempotency keys
@@ -25,7 +23,7 @@ The provider can update commercial draft fields and source media. It cannot crea
 
 ## Embedded public-app foundation
 
-`shopify.app.production.toml.example` is the target managed-installation profile. It uses `embedded = true`, `/shopify` as the App URL, config-managed `read_products,read_orders,write_app_proxy`, the `/apps/coordinate-studio` storefront proxy, and the implemented lifecycle/product/field-limited paid-order webhooks.
+The checked-in staging and production TOML profiles use `embedded = true`, `/shopify` as App Home, config-managed `read_products,read_orders,write_app_proxy`, the `/apps/coordinate-studio` storefront proxy, and implemented lifecycle/order/compliance subscriptions.
 
 The embedded request path is:
 
@@ -37,39 +35,13 @@ The embedded request path is:
 6. `StorefrontMerchantIdentity` maps the verified Shopify shop/user to an application user and active owner/admin membership. Access and refresh tokens remain AES-GCM ciphertext bound to tenant and shop context.
 7. Later embedded API requests resolve their actor through the same session-token verifier and stored membership. Suspension, tenant mismatch, missing capability, or a cross-shop token fails closed.
 
-The embedded shell sends a Shopify-compatible frame-ancestor policy, `private, no-store`, strict referrer policy, and content-type protection. It does not use third-party authentication cookies. The standalone flow below stays available only so the current catalog workflow does not regress while live embedded acceptance is completed.
+The embedded shell sends a Shopify-compatible frame-ancestor policy, `private, no-store`, strict referrer policy, and content-type protection. It does not use third-party authentication cookies. A direct or stale `/shopify` link loads no App Bridge and shows a clean recovery instruction; only launches containing Shopify's shop/host context load App Bridge.
 
 Shopify may include a short-lived ID token in the embedded launch URL. Next.js incoming-request logging ignores `/shopify` so the complete query string cannot enter development or application logs. Operational events log only stable redacted codes.
 
-## Current standalone development configuration
+## Installation boundary
 
-Use `shopify.app.toml.example` only to exercise the current standalone development path. Do not deploy it as the public App Store profile. Use `shopify.app.production.toml.example` as the managed-installation target; theme extension, Shopify App Pricing, compliance, and order subscriptions are added only in their implementation sprints after handlers exist.
-
-| Setting | Value |
-| --- | --- |
-| App URL | `${NEXT_PUBLIC_APP_URL}/api/v1/storefront/shopify/install` |
-| Allowed redirection URL | `${NEXT_PUBLIC_APP_URL}/api/v1/storefront/shopify/callback` |
-| App scopes | `read_products`, `read_orders`, `write_app_proxy` |
-| App proxy | `/apps/coordinate-studio/*` → `${NEXT_PUBLIC_APP_URL}/api/shopify/storefront/*` |
-| Webhook delivery URL | `${NEXT_PUBLIC_APP_URL}/api/webhooks/storefront/shopify` |
-| Config-managed webhook topics | `products/update`, `products/delete`, `app/uninstalled`, field-limited `orders/paid` |
-| Payload format | JSON |
-| Admin API version | `2026-07` |
-
-For local development, use a stable public HTTPS tunnel and put that origin in `NEXT_PUBLIC_APP_URL`; the OAuth redirect and configured Shopify URL must match exactly. The current development profile uses `embedded = false` and authorization-code OAuth. Because scopes are pushed in the TOML configuration, the authorization URL omits the legacy `scope` query parameter and the code exchange rejects any response missing `read_products`.
-
-## Current development connection experience
-
-This flow is useful for adapter testing but must not be submitted as the public install experience because it can display Coordinate Studio UI before Shopify OAuth and allows manual shop entry.
-
-1. A developer opens the signed install-style entry or the protected Coordinate Studio catalog screen.
-2. Shopify sends a signed request to `/api/v1/storefront/shopify/install`. The server verifies the query HMAC and a five-minute timestamp window before preserving the permanent shop domain.
-3. If needed, the merchant receives a Coordinate Studio magic link. The verified shop survives the safe same-site return path.
-4. The owner sees the exact store and a plain-language explanation of `read_products`, then chooses **Continue to Shopify**.
-5. Shopify displays the authorization screen. Cancellation returns as a neutral retry state; success binds the encrypted token to the server-derived tenant and user.
-6. The merchant returns directly to product selection. Reauthorization failures show a **Reconnect Shopify** action instead of a broken catalog.
-
-The tester never copies an API key, admin token, webhook URL, client secret, or encryption key. Those values are deployment responsibilities.
+Installation and reconnection start only from Shopify's App Store, Developer Dashboard test-install page, or Shopify Admin. `/dashboard/products` manages an existing verified connection but presents no shop-domain field. The retired `connect` route cannot initiate OAuth, and old `install`/`callback` links perform no token exchange. The tester never copies an API key, admin token, webhook URL, client secret, or encryption key.
 
 ## Environment
 
@@ -88,17 +60,16 @@ SESSION_HASH_SECRET="at-least-32-random-characters"
 
 Generate the 32-byte envelope key through the approved secret-management process without displaying it. Do not reuse `SESSION_HASH_SECRET`, the database password, Shopify client secret, or a browser-exposed Supabase key as the envelope key. Rotating the envelope key requires re-encrypting stored tokens or reconnecting stores.
 
-## Current developer workflow from inside Coordinate Studio
+## Current merchant workflow
 
-1. Sign in with an active `BUSINESS_OWNER` or `ADMINISTRATOR` tenant membership.
-2. Open `/dashboard/products`.
-3. Enter a development-store name or permanent shop domain. This manual field is not part of the public production target.
-4. Approve Shopify access. The callback verifies Shopify HMAC, the same-site HttpOnly state cookie, expiration, tenant, user, and shop.
-5. Search the live Shopify source catalog.
-6. Select only products Coordinate Studio should offer and choose **Import selected products**.
-7. Review the imported draft list. Media failures remain explicit and products never auto-publish.
-8. Configure material, millimeter engraving area/safe margins, compatible templates, and per-variant overlay calibration.
-9. Approve the render profile. Only then can the product be activated for customers.
+1. Install/open Coordinate Studio from Shopify Admin; App Bridge verifies shop and user before any merchant data loads.
+2. Search the live Shopify source catalog.
+3. Select only products Coordinate Studio should offer and choose **Import selected products**.
+4. Review the imported draft list. Media failures remain explicit and products never auto-publish.
+5. Configure material, millimeter engraving area/safe margins, compatible templates, and per-variant overlay calibration.
+6. Approve the render profile and publish explicitly.
+7. Add the app block through the verified theme-editor deep link and test the storefront.
+8. Use the audited pause/resume control if production capacity or support coverage is unavailable; pausing new designs never removes the ordinary Shopify purchase path.
 
 Re-running the same import UUID returns the original sync run. Re-importing a selected product updates allowed draft commercial fields and creates a new media/profile version if the provider image changed.
 

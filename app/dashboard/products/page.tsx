@@ -16,21 +16,14 @@ export const dynamic = "force-dynamic";
 export default async function DashboardProductsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ shopify?: string; shop?: string }>;
+  searchParams: Promise<{ shopify?: string }>;
 }) {
   const query = await searchParams;
-  const suggestedShopDomain = typeof query.shop === "string" && /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(query.shop)
-    ? query.shop
-    : undefined;
-  const next = new URLSearchParams();
-  if (suggestedShopDomain) next.set("shop", suggestedShopDomain);
-  if (query.shopify === "install") next.set("shopify", "install");
-  const nextPath = `/dashboard/products${next.size ? `?${next}` : ""}`;
   const access = await resolveStaffPage("catalog:manage");
   if (!access.granted) {
     return (
       <ScaffoldPage badge="Protected catalog" eyebrow="Products" title="The connected catalog is protected." description="Only business owners and administrators can connect a storefront or import products.">
-        <StaffAccessPanel code={access.code} next={nextPath} />
+        <StaffAccessPanel code={access.code} next="/dashboard/products" />
       </ScaffoldPage>
     );
   }
@@ -48,8 +41,7 @@ export default async function DashboardProductsPage({
     >
       <ShopifyCatalogManager
         configured={integrationReadiness().shopify}
-        oauthResult={query.shopify === "connected" || query.shopify === "cancelled" || query.shopify === "failed" || query.shopify === "install" ? query.shopify : undefined}
-        suggestedShopDomain={suggestedShopDomain}
+        oauthResult={query.shopify === "connected" || query.shopify === "cancelled" || query.shopify === "failed" ? query.shopify : undefined}
         connections={connections.map((connection) => ({
           id: connection.id,
           shopDomain: connection.shopDomain,

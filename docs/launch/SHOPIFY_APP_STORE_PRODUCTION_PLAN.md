@@ -68,7 +68,7 @@ The work is ordered by dependency. Do not begin listing production or submit for
 - Adopt ADR 0002.
 - Select **public distribution** deliberately in the Shopify Dev Dashboard.
 - Create separate development, staging, and production Shopify apps/configurations.
-- Keep the current standalone authorization path labeled development-only while the embedded path is built.
+- Keep installation and reconnection exclusively on Shopify-owned surfaces; legacy standalone routes perform no OAuth or token exchange.
 - Define the exact launch plan handles and usage event: one billable event per production-ready export, never per preview or failed job.
 - Define supported themes/browsers and the exact v1 product categories.
 

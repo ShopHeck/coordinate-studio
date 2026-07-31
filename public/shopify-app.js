@@ -22,6 +22,9 @@
   const billingMessage = document.querySelector("[data-billing-message]");
   const pricingLink = document.querySelector("[data-pricing-link]");
   const syncBillingButton = document.querySelector("[data-sync-billing]");
+  const availabilityStatus = document.querySelector("[data-availability-status]");
+  const availabilityMessage = document.querySelector("[data-availability-message]");
+  const toggleAvailabilityButton = document.querySelector("[data-toggle-availability]");
 
   if (
     !root || !loading || !errorState || !ready || !retry || !errorMessage
@@ -31,11 +34,22 @@
 
   const selectedProducts = new Set();
   let embeddedContext = null;
+  let storefrontAvailability = null;
 
   function showState(state) {
     loading.hidden = state !== "loading";
     errorState.hidden = state !== "error";
     ready.hidden = state !== "ready";
+  }
+
+  if (root.dataset.embeddedLaunch !== "true") {
+    errorMessage.textContent = "Open Coordinate Studio from Shopify Admin. Shopify verifies the store and merchant before this workspace can load.";
+    retry.textContent = "Open Shopify Admin";
+    retry.addEventListener("click", () => {
+      globalThis.location.assign("https://admin.shopify.com");
+    });
+    showState("error");
+    return;
   }
 
   function setText(selector, value) {
@@ -130,6 +144,7 @@
   }
 
   function renderReady(data) {
+    setText("[data-security-label]", "Verified through Shopify");
     setText("[data-shop-name]", data.shop.name);
     setText("[data-shop-domain]", data.shop.domain);
     setText("[data-tenant-name]", data.actor.tenantName);
@@ -185,6 +200,28 @@
         syncBillingButton.disabled = false;
         syncBillingButton.textContent = "Refresh verified plan";
       }
+    }
+  }
+
+  function renderAvailability(data) {
+    storefrontAvailability = data;
+    if (!availabilityStatus || !availabilityMessage || !toggleAvailabilityButton) return;
+    availabilityStatus.textContent = data.enabled ? "Accepting personalized designs" : "Personalization paused";
+    availabilityStatus.classList.toggle("is-paused", !data.enabled);
+    availabilityMessage.textContent = data.enabled
+      ? "Customers can open the designer on published products. Pause instantly if production capacity or support coverage is unavailable."
+      : "The ordinary Shopify product page and cart remain available. New Coordinate Studio design sessions are blocked until you resume.";
+    toggleAvailabilityButton.textContent = data.enabled ? "Pause personalization" : "Resume personalization";
+    toggleAvailabilityButton.disabled = false;
+  }
+
+  async function loadAvailability() {
+    if (!embeddedContext) return;
+    try {
+      renderAvailability(await jsonRequest("/api/v1/storefront/availability"));
+    } catch (caught) {
+      if (availabilityMessage) availabilityMessage.textContent = friendlyError(caught instanceof Error ? caught.message : "");
+      if (toggleAvailabilityButton) toggleAvailabilityButton.disabled = true;
     }
   }
 
@@ -654,6 +691,7 @@
       await Promise.all([
         loadStudio(),
         loadBilling(returnedFromPlanSelection),
+        loadAvailability(),
       ]);
     } catch (caught) {
       const code = caught instanceof Error ? caught.message : "SHOPIFY_EMBEDDED_BOOTSTRAP_FAILED";
@@ -670,6 +708,24 @@
 
   syncBillingButton?.addEventListener("click", () => {
     void loadBilling(true);
+  });
+
+  toggleAvailabilityButton?.addEventListener("click", async () => {
+    if (!storefrontAvailability || !toggleAvailabilityButton) return;
+    toggleAvailabilityButton.disabled = true;
+    const nextEnabled = !storefrontAvailability.enabled;
+    toggleAvailabilityButton.textContent = nextEnabled ? "Resuming…" : "Pausing…";
+    try {
+      renderAvailability(await jsonRequest("/api/v1/storefront/availability", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ enabled: nextEnabled }),
+      }));
+    } catch (caught) {
+      if (availabilityMessage) availabilityMessage.textContent = friendlyError(caught instanceof Error ? caught.message : "");
+      toggleAvailabilityButton.disabled = false;
+      toggleAvailabilityButton.textContent = storefrontAvailability.enabled ? "Pause personalization" : "Resume personalization";
+    }
   });
 
   void bootstrap();

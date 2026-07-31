@@ -66,7 +66,9 @@ export function shopifyStorefrontErrorResponse(error: unknown) {
     }, { status: 400, headers: shopifyStorefrontHeaders });
   }
   if (error instanceof StorefrontDesignRepositoryError) {
-    const status = error.code === "STOREFRONT_SESSION_EXPIRED"
+    const status = error.code === "STOREFRONT_PERSONALIZATION_PAUSED"
+      ? 503
+      : error.code === "STOREFRONT_SESSION_EXPIRED"
       ? 410
       : error.code === "STOREFRONT_DESIGN_UNSAFE"
         || error.code === "STOREFRONT_TEMPLATE_UNAVAILABLE"

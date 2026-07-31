@@ -45,9 +45,9 @@
 | `GET /api/v1/production/orders/:orderId` | Active tenant staff with `order:read` | Paid order, snapshots, jobs, and audit | Implemented; tenant scoped |
 | `POST /api/v1/production/exports` | Active tenant staff with `export:generate` | Generate/store versioned SVG from job snapshot | Implemented; job ID/version/idempotency only |
 | `GET /api/v1/production/files/:fileId/download` | Active tenant staff with `export:generate` | Authorized private file delivery | Implemented; checksum/size verified and audited |
-| `POST /api/v1/storefront/shopify/connect` | Owner/admin + trusted tenant | Begin signed standalone Shopify OAuth flow for permanent shop domain | Implemented development path; not public install target |
-| `GET /api/v1/storefront/shopify/install` | Fresh Shopify-signed request | Verify install-style HMAC and hand the tester into the standalone tenant-protected flow | Implemented development path; not public install target |
-| `GET /api/v1/storefront/shopify/callback` | Shopify callback + bound staff session | Verify HMAC/state, exchange expiring token, encrypt credentials | Implemented development path; requires Shopify credentials |
+| `POST /api/v1/storefront/shopify/connect` | No installation authority | Reject legacy manual initiation with `SHOPIFY_INSTALL_FROM_SHOPIFY_REQUIRED` | Retired for App Store compliance |
+| `GET /api/v1/storefront/shopify/install` | Legacy bookmark only | Redirect to non-authoritative App Home; accepts no shop/tenant authority | Retired for App Store compliance |
+| `GET /api/v1/storefront/shopify/callback` | Legacy bookmark only | Redirect to non-authoritative App Home; performs no token exchange | Retired for App Store compliance |
 | `POST /api/v1/shopify/session/bootstrap` | Shopify App Bridge session token | Verify Shopify user/shop, exchange minimum token, resolve tenant/owner/connection without browser tenant input | Shopify 7 development-accepted: bootstrap/reload, uninstall/reinstall, fresh credential, and two-store isolation pass |
 | `GET /api/v1/shopify/billing` | Shopify App Bridge session token | Return the tenant-scoped cached Partner API subscription projection, server-owned entitlements, and committed export usage | Development-accepted; no provider mutation |
 | `POST /api/v1/shopify/billing` | Shopify App Bridge session token | Resolve the trusted shop/tenant, query `activeSubscription` through the Partner API, reject unknown or mismatched plan/shop state, and persist only an allowlisted projection | Development-accepted; Partner API client and real plan acceptance remain external |
@@ -59,6 +59,7 @@
 | `POST /api/v1/storefront/imports` | Owner/admin + trusted tenant | Run idempotent selected-product draft import and immutable media mirror | Implemented |
 | `GET /api/v1/storefront/imports/:syncRunId` | Owner/admin + trusted tenant | Read tenant-scoped sync progress and reviewable errors | Implemented |
 | `GET /api/v1/storefront/calibration` | Staff with `catalog:manage`; App Bridge or Supabase session | Load tenant-scoped imported variants, ready media, materials, templates, profiles, and computed publication gates | Shopify 8 implemented |
+| `GET/PATCH /api/v1/storefront/availability` | Staff with `catalog:manage`; App Bridge or Supabase session | Read or audit-change the tenant storefront personalization pause switch; browser cannot supply tenant/user authority | Shopify submission hardening implemented |
 | `PATCH /api/v1/storefront/render-profiles/:variantId` | Staff with `catalog:manage`; trusted tenant | Save expected-version material, geometry, templates, immutable asset, and bounded transform; published edits return the product to draft | Shopify 8 implemented |
 | `POST /api/v1/storefront/render-profiles/:variantId/approve` | Staff with `catalog:manage`; trusted tenant | Recompute every calibration gate and approve the exact version/asset | Shopify 8 implemented |
 | `PATCH /api/v1/storefront/products/:productId/publication` | Staff with `catalog:manage`; trusted tenant | Explicit publish/unpublish; publish recomputes all active-variant gates server-side | Shopify 8 implemented |
@@ -72,7 +73,7 @@
 | `POST /api/webhooks/storefront/shopify` (`orders/paid`) | Verified Shopify signature | Build a non-identifying order projection and idempotently create production jobs from opaque design references; invalid/cross-shop bindings enter review | Shopify 10 implemented and hosted-database accepted |
 | `POST /api/webhooks/storefront/shopify` (`orders/cancelled`, `refunds/create`) | Verified Shopify signature | Cancel safe unstarted jobs, flag active work, aggregate refund quantity, and never erase or reopen completed history | Shopify 12 local; real staging delivery pending |
 
-The public App Store target retires manual shop-domain entry and pre-OAuth Coordinate Studio sign-in from the install path. `/shopify` and the session bootstrap implement that target boundary. Existing standalone endpoints remain development-only until the embedded flow passes live acceptance, then should be disabled for the production Shopify configuration.
+The public App Store target has retired manual shop-domain entry and pre-install Coordinate Studio sign-in. `/shopify` and session-token bootstrap are the only authority path. Old standalone endpoints cannot initiate OAuth or exchange credentials and only provide safe recovery behavior for stale links.
 
 The internal privacy worker never accepts a tenant, job type, object path,
 retention cutoff, or privacy-request scope from the caller. The authenticated

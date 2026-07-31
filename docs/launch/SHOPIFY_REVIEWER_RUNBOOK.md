@@ -38,6 +38,9 @@ submission form. Never commit them here.
    control, and mark production complete.
 10. Open **Operations** to confirm webhook, billing-event, privacy, and durable
     queue signals contain stable status codes without buyer details.
+11. Under **Storefront control**, pause personalization and confirm the prepared
+    product shows a contained unavailable state while its ordinary Shopify cart
+    remains usable. Resume personalization and confirm a new design session opens.
 
 ## Failure and recovery checks
 
@@ -48,6 +51,8 @@ submission form. Never commit them here.
   completed history is never erased or silently reopened.
 - Uninstall revokes the stored connection. Reinstall requires fresh Shopify
   authority and resynchronizes the current plan without support intervention.
+- Opening App Home from a stale direct bookmark shows an instruction to return
+  to Shopify Admin instead of a broken page or manual shop-domain prompt.
 
 ## Screencast sequence
 

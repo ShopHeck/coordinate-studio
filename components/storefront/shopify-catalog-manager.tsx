@@ -6,7 +6,6 @@ import {
   Check,
   Image as ImageIcon,
   LoaderCircle,
-  LockKeyhole,
   PackagePlus,
   RefreshCw,
   Ruler,
@@ -59,17 +58,19 @@ type CatalogResponse = {
   error?: { code: string };
 };
 
-export function ShopifyCatalogManager({ configured, oauthResult, suggestedShopDomain, connections, imported }: {
+export function ShopifyCatalogManager({ configured, oauthResult, connections, imported }: {
   configured: boolean;
-  oauthResult?: "install" | "connected" | "cancelled" | "failed";
-  suggestedShopDomain?: string;
+  oauthResult?: "connected" | "cancelled" | "failed";
   connections: Connection[];
   imported: ImportedProduct[];
 }) {
-  const connection = connections.find((item) => item.shopDomain === suggestedShopDomain) ?? connections[0];
+  const connection = connections[0];
   const connectionIsActive = connection?.status === "ACTIVE";
   const needsAuthorization = Boolean(connection && !connectionIsActive);
   const connectionStatusLabel = connectionIsActive ? "Connected" : connection?.status === "REAUTH_REQUIRED" ? "Reconnect needed" : "Disconnected";
+  const shopifyAdminAppsUrl = connection
+    ? `https://admin.shopify.com/store/${encodeURIComponent(connection.shopDomain.replace(/\.myshopify\.com$/i, ""))}/apps`
+    : null;
   const [products, setProducts] = useState<ShopifyProduct[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState("");
@@ -141,11 +142,10 @@ export function ShopifyCatalogManager({ configured, oauthResult, suggestedShopDo
     <div className="storefront-workspace">
       {oauthResult && (
         <div className={`storefront-notice ${oauthResult === "connected" ? "is-success" : oauthResult === "failed" ? "is-error" : "is-info"}`} role="status">
-          {oauthResult === "connected" ? <Check aria-hidden="true" /> : oauthResult === "install" ? <ShieldCheck aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}
+          {oauthResult === "connected" ? <Check aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}
           {oauthResult === "connected" && "Shopify connected. Choose the products you want to bring into Coordinate Studio."}
-          {oauthResult === "install" && `Continue below to review product access${suggestedShopDomain ? ` for ${suggestedShopDomain}` : ""}. Shopify verifies ownership before anything is connected.`}
           {oauthResult === "cancelled" && "Nothing was connected. You can review the access request and continue whenever you’re ready."}
-          {oauthResult === "failed" && "The secure connection could not be completed. Check the store address and try again."}
+          {oauthResult === "failed" && "The previous connection could not be completed. Open Coordinate Studio from Shopify Admin to retry securely."}
         </div>
       )}
 
@@ -181,25 +181,22 @@ export function ShopifyCatalogManager({ configured, oauthResult, suggestedShopDo
           </div>
         ) : !connection || needsAuthorization ? (
           <div className="shopify-connect-layout">
-            <form className="shopify-connect-form" action="/api/v1/storefront/shopify/connect" method="post">
-              <label htmlFor="shop-domain">Your Shopify store</label>
-              <div>
-                <input
-                  id="shop-domain"
-                  name="shopDomain"
-                  defaultValue={connection?.shopDomain ?? suggestedShopDomain}
-                  placeholder="your-store.myshopify.com"
-                  autoComplete="url"
-                  required
-                />
-                <Button type="submit" size="lg">
-                  {needsAuthorization ? "Reconnect Shopify" : "Continue to Shopify"}<ArrowRight aria-hidden="true" />
+            <div className="shopify-native-install">
+              <p className="eyebrow">Shopify-native installation</p>
+              <h3>{needsAuthorization ? "Reconnect from Shopify Admin." : "Install from Shopify—not from this page."}</h3>
+              <p>
+                {needsAuthorization
+                  ? "Open the app from the connected store’s Shopify Admin. Shopify will verify the merchant and issue a fresh session before Coordinate Studio loads any store data."
+                  : "New connections begin from Coordinate Studio’s Shopify App Store listing or its Shopify test-install page. There is no store-domain field or separate Coordinate Studio login in the installation flow."}
+              </p>
+              {shopifyAdminAppsUrl && (
+                <Button asChild size="lg">
+                  <a href={shopifyAdminAppsUrl} target="_top">Open Shopify Admin<ArrowRight aria-hidden="true" /></a>
                 </Button>
-              </div>
-              <small>Enter your store name, Shopify URL, or permanent <strong>myshopify.com</strong> address. Shopify will ask you to approve read-only product access.</small>
-            </form>
+              )}
+            </div>
             <aside className="shopify-trust-card" aria-label="Shopify connection protections">
-              <span><LockKeyhole aria-hidden="true" /></span>
+              <span><ShieldCheck aria-hidden="true" /></span>
               <div><strong>No keys to copy</strong><p>Authorization happens on Shopify. Access tokens stay encrypted on the server and never appear in your browser.</p></div>
               <div><ShieldCheck aria-hidden="true" /><p>Coordinate Studio requests product access only. It cannot change Shopify payments or order status.</p></div>
             </aside>

@@ -5,6 +5,9 @@
   const all = (root, selector) => [...root.querySelectorAll(selector)];
 
   function friendlyError(code) {
+    if (code === "STOREFRONT_PERSONALIZATION_PAUSED") {
+      return "Personalization is temporarily paused by this store.";
+    }
     if (code === "STOREFRONT_PRODUCT_UNAVAILABLE" || code === "STOREFRONT_VARIANT_UNAVAILABLE") {
       return "Personalization is not enabled for this product option.";
     }
