@@ -7,6 +7,8 @@ import {
   RequestRateLimitError,
   requestNetworkSubject,
   requestRateLimitHeaders,
+  requestRateLimitPolicies,
+  tenantActorRateLimitSubject,
 } from "@/lib/domain/security/request-rate-limit";
 
 describe("request rate limiting", () => {
@@ -45,6 +47,16 @@ describe("request rate limiting", () => {
       windowStart: new Date("2026-07-30T12:00:00.000Z"),
       expiresAt: new Date("2026-07-30T12:01:00.000Z"),
     });
+  });
+
+  it("builds server-derived tenant actor subjects and defines direct-route budgets", () => {
+    expect(tenantActorRateLimitSubject({ tenantId: "tenant-1", userId: "user-1", guestSessionId: "guest-1" }))
+      .toBe("tenant:tenant-1:user:user-1");
+    expect(tenantActorRateLimitSubject({ tenantId: "tenant-1", guestSessionId: "guest-1" }))
+      .toBe("tenant:tenant-1:guest:guest-1");
+    expect(requestRateLimitPolicies.designCreate.limit).toBeLessThan(requestRateLimitPolicies.designMutation.limit);
+    expect(requestRateLimitPolicies.locationSearch.scope).toBe("location-search");
+    expect(requestRateLimitPolicies.productionDownload.scope).toBe("production-download");
   });
 
   it("allows the configured count and rejects the next request", async () => {

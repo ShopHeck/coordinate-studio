@@ -43,9 +43,10 @@ Production remains on `https://studio.ourcoordinates.com` and the separately ide
 - `Coordinate Studio Dev` and `Coordinate Studio Isolation` both bootstrap successfully with distinct workspaces, current minimum scopes, and staging-only encrypted connections.
 - The Sprint 12 web release passes the hosted infrastructure preflight. Both authenticated workers run from the staging secret scope; the privacy worker completed queued work without failure and the billing fallback completed with App Events configured and no pending usage failures.
 - Shopify released `staging-submission-2026-07-31` with the field-limited `orders/cancelled` and `refunds/create` lifecycle subscriptions.
-- Submission hardening deployment `dpl_BTcVGA6YYGnL37yoKqqHv19HQY7E` retires manual shop entry, adds clean direct-link recovery, exposes an audited storefront pause/resume control, and passes the hosted infrastructure preflight. Shopify version `staging-submission-hardening-2026-07-31` carries the matching theme asset.
+- Submission hardening deployment `dpl_BTcVGA6YYGnL37yoKqqHv19HQY7E` retires manual shop entry, adds clean direct-link recovery, and exposes an audited storefront pause/resume control. Abuse-control deployment `dpl_FeH5NfPEe1PezmvtqM2aXkdAFPvY` adds fail-closed direct design, location, and private-download limits. Shopify version `staging-submission-hardening-2026-07-31` carries the matching theme asset.
 - Browser playback of the direct App Home URL presents an honest “Open from Shopify Admin” recovery state without loading App Bridge and records zero console errors or warnings.
-- The complete source regression gate passes: type checking, lint, Prisma validation, production builds, 107 unit/integration tests, and 13 rendered-route tests.
+- Desktop and 390 × 844 mobile playback of `/design/new` renders the complete location workflow with zero console errors/warnings; the mobile document has no horizontal overflow.
+- The complete source regression gate passes: type checking, lint, Prisma validation, production builds, 108 unit/integration tests, and 14 rendered-route tests.
 
 ## Remaining staging gates
 

@@ -54,6 +54,10 @@ Legend: **Public** = anonymous; **Owner** = customer-owned/guest token; **Staff*
   tenant buckets; verified webhook deliveries consume validated-shop buckets.
   The PostgreSQL increment is atomic across Vercel instances, and limiter
   failures fail closed.
+- Direct design routes consume separate server-derived tenant/user-or-guest
+  budgets for creation, reads, mutations, and approval. Direct location lookup
+  consumes a shared HMAC-hashed network budget, while private production-file
+  delivery consumes a tenant/operator budget after staff authorization.
 - Privacy webhook routes verify HMAC before JSON parsing and persist no raw
   body. The owner queue contains hashed references and safe counts only;
   completion/legal-hold mutations require the current version and explicit
@@ -61,7 +65,10 @@ Legend: **Public** = anonymous; **Owner** = customer-owned/guest token; **Staff*
 - The internal worker authenticates before database access, derives tenants
   server-side, and uses leased/idempotent PostgreSQL jobs. Privacy exports and
   production files remain private Storage objects; deletions use Storage APIs.
-- Current standalone install-style requests are accepted only with a fresh verified Shopify HMAC. The shop query is navigation context only; the later OAuth approval and server-derived tenant membership remain authority. This route is not the public App Store install target.
+- Legacy standalone install-style routes cannot initiate authentication or
+  exchange credentials. They accept no shop or tenant authority and recover to
+  App Home; Shopify-owned installation and embedded session bootstrap are the
+  only public-app authority path.
 - For the public App Store target, `/shopify` replaces the standalone/manual install UI. It serves only an unauthenticated skeleton until App Bridge supplies a verified session token; token exchange and tenant bootstrap occur before merchant data or controls load. Later embedded sections remain client-routed beneath this boundary.
 - The theme app extension is versioned under `extensions/` rather than an application page route. It communicates only with public shop/product-bound design-session endpoints and Shopify cart APIs; it never receives merchant Admin API credentials.
 - `extensions/coordinate-studio/blocks/coordinate-studio.liquid` is enabled only on product templates. Its Shopify-CDN assets call the same-origin `/apps/coordinate-studio/*` app proxy, then use the locale-aware Shopify Ajax `cart/add.js` endpoint with the real variant ID and one opaque private design property.

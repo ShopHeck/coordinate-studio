@@ -314,6 +314,35 @@ test("rejects an invalid Shopify privacy signature before parsing or database ac
   }
 });
 
+test("ships fail-closed direct-route abuse controls with trusted subjects", async () => {
+  const [policies, projectCreate, projectRoute, projectDesign, projectApproval, locationSearch, locationReverse, productionDownload] = await Promise.all([
+    readFile(new URL("../lib/domain/security/request-rate-limit.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/v1/design-projects/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/v1/design-projects/[projectId]/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/v1/design-projects/[projectId]/design/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/v1/design-projects/[projectId]/approve/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/v1/locations/search/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/v1/locations/reverse/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/v1/production/files/[fileId]/download/route.ts", import.meta.url), "utf8"),
+  ]);
+
+  assert.match(policies, /designCreate:[\s\S]*scope:\s*"design-create"/);
+  assert.match(policies, /locationSearch:[\s\S]*scope:\s*"location-search"/);
+  assert.match(policies, /productionDownload:[\s\S]*scope:\s*"production-download"/);
+  assert.match(projectCreate, /requestRateLimitPolicies\.designCreate/);
+  assert.match(projectRoute, /requestRateLimitPolicies\.designRead/);
+  assert.match(projectRoute, /requestRateLimitPolicies\.designMutation/);
+  assert.match(projectDesign, /requestRateLimitPolicies\.designMutation/);
+  assert.match(projectApproval, /requestRateLimitPolicies\.designApproval/);
+  assert.match(locationSearch, /enforceNetworkRateLimit\(request, requestRateLimitPolicies\.locationSearch\)/);
+  assert.match(locationReverse, /enforceNetworkRateLimit\(request, requestRateLimitPolicies\.locationSearch\)/);
+  assert.match(productionDownload, /requestRateLimitPolicies\.productionDownload/);
+  for (const route of [projectCreate, projectRoute, projectDesign, projectApproval, locationSearch, locationReverse, productionDownload]) {
+    assert.match(route, /requestRateLimitErrorResponse/);
+    assert.doesNotMatch(route, /(?:body|parsed|query)\.data\.tenantId|request\.headers\.get\(["']x-tenant-id/);
+  }
+});
+
 test("ships minimum Shopify scopes, mandatory compliance topics, app proxy, and lifecycle webhooks", async () => {
   const [config, stagingConfig, productionConfig, nextConfig, extensionConfig, block, script, stylesheet, catalogManager, connectRoute, repository, privacyRoute, privacyMigration] = await Promise.all([
     readFile(new URL("../shopify.app.toml", import.meta.url), "utf8"),

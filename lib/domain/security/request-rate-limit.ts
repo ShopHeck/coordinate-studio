@@ -33,7 +33,13 @@ export const requestRateLimitPolicies = {
   storefrontApproval: { scope: "shopify-storefront-approval", limit: 20, windowMs: 60_000 },
   storefrontImport: { scope: "shopify-storefront-import", limit: 10, windowMs: 5 * 60_000 },
   storefrontConfiguration: { scope: "shopify-storefront-configuration", limit: 20, windowMs: 5 * 60_000 },
+  designCreate: { scope: "design-create", limit: 20, windowMs: 5 * 60_000 },
+  designRead: { scope: "design-read", limit: 120, windowMs: 60_000 },
+  designMutation: { scope: "design-mutation", limit: 120, windowMs: 60_000 },
+  designApproval: { scope: "design-approval", limit: 20, windowMs: 60_000 },
+  locationSearch: { scope: "location-search", limit: 60, windowMs: 60_000 },
   productionExport: { scope: "production-export", limit: 10, windowMs: 60_000 },
+  productionDownload: { scope: "production-download", limit: 30, windowMs: 60_000 },
   shopifyWebhook: { scope: "shopify-webhook", limit: 300, windowMs: 60_000 },
   shopifyComplianceWebhook: { scope: "shopify-compliance-webhook", limit: 60, windowMs: 60_000 },
   shopifyBillingRead: { scope: "shopify-billing-read", limit: 120, windowMs: 60_000 },
@@ -60,6 +66,16 @@ export function requestNetworkSubject(request: Request) {
     ?? boundedHeaderSubject(request.headers.get("x-forwarded-for"))
     ?? "unavailable";
   return `network:${address}`;
+}
+
+export function tenantActorRateLimitSubject(input: {
+  tenantId: string;
+  userId?: string | null;
+  guestSessionId?: string | null;
+}) {
+  if (input.userId) return `tenant:${input.tenantId}:user:${input.userId}`;
+  if (input.guestSessionId) return `tenant:${input.tenantId}:guest:${input.guestSessionId}`;
+  return `tenant:${input.tenantId}:anonymous`;
 }
 
 export function hashRateLimitSubject(scope: string, subject: string, secret: string) {

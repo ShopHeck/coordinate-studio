@@ -8,6 +8,12 @@ import {
   guestSessionCookieOptions,
 } from "@/lib/db/guest-session-repository";
 import { locationProjectSchema } from "@/lib/domain/design/project";
+import { tenantActorRateLimitSubject } from "@/lib/domain/security/request-rate-limit";
+import {
+  enforceRequestRateLimit,
+  requestRateLimitErrorResponse,
+  requestRateLimitPolicies,
+} from "@/lib/security/request-rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +52,13 @@ export async function POST(request: Request) {
       cookieStore.get(GUEST_SESSION_COOKIE)?.value,
     );
     if (tokenToSet) cookieStore.set(GUEST_SESSION_COOKIE, tokenToSet, guestSessionCookieOptions());
+    await enforceRequestRateLimit({
+      policy: requestRateLimitPolicies.designCreate,
+      subject: tenantActorRateLimitSubject({
+        tenantId: catalog.tenant.id,
+        guestSessionId: session.id,
+      }),
+    });
 
     const project = await createGuestDesignProject({
       tenantId: catalog.tenant.id,
@@ -60,6 +73,8 @@ export async function POST(request: Request) {
       },
     );
   } catch (error) {
+    const rateLimitResponse = requestRateLimitErrorResponse(error, privateResponseHeaders);
+    if (rateLimitResponse) return rateLimitResponse;
     if (error instanceof DesignProjectRepositoryError && error.code === "PRODUCT_VARIANT_NOT_FOUND") {
       return Response.json(
         { error: { code: error.code, message: "That product option is not available." } },

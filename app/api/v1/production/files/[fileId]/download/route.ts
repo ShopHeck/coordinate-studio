@@ -5,11 +5,17 @@ import {
   getReadyProductionFile,
 } from "@/lib/db/production-repository";
 import { sha256Hex } from "@/lib/domain/production/checksum";
+import { tenantActorRateLimitSubject } from "@/lib/domain/security/request-rate-limit";
 import {
   ProductionStorageError,
   supabaseProductionFileStore,
 } from "@/lib/integrations/storage/production-files";
 import { resolveStaffActor } from "@/lib/security/staff-access";
+import {
+  enforceRequestRateLimit,
+  requestRateLimitErrorResponse,
+  requestRateLimitPolicies,
+} from "@/lib/security/request-rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +24,13 @@ export async function GET(_request: Request, context: { params: Promise<{ fileId
     const { fileId } = await context.params;
     const catalog = await getPublicCatalog();
     const actor = await resolveStaffActor(catalog.tenant.id, "export:generate");
+    await enforceRequestRateLimit({
+      policy: requestRateLimitPolicies.productionDownload,
+      subject: tenantActorRateLimitSubject({
+        tenantId: actor.tenantId,
+        userId: actor.userId,
+      }),
+    });
     const file = await getReadyProductionFile(actor.tenantId, fileId);
     const bytes = await supabaseProductionFileStore.download({ bucket: file.storageBucket, path: file.storagePath });
     if (bytes.byteLength !== file.byteSize || await sha256Hex(bytes) !== file.checksumSha256) {
@@ -37,6 +50,8 @@ export async function GET(_request: Request, context: { params: Promise<{ fileId
       },
     });
   } catch (error) {
+    const rateLimitResponse = requestRateLimitErrorResponse(error, productionResponseHeaders);
+    if (rateLimitResponse) return rateLimitResponse;
     if (error instanceof ProductionStorageError) {
       return Response.json(
         { error: { code: error.code, message: "The private production file is unavailable." } },

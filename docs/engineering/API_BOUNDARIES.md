@@ -20,16 +20,16 @@
 | --- | --- | --- | --- |
 | `GET /api/health` | Public | Liveness/config readiness | Implemented |
 | `GET /api/v1/catalog/products` | Public + server tenant | Active catalog | Implemented persistent repository + labeled development fallback |
-| `GET /api/v1/locations/search?q=&lat=&lng=` | Public, rate-limit pending | Normalized Mapbox search | Implemented; optional proximity |
-| `GET /api/v1/locations/reverse?lat=&lng=` | Public, rate-limit pending | Normalized Mapbox reverse geocode | Implemented |
-| `POST /api/v1/design-projects` | Guest | Validate/create project | Implemented with opaque session cookie |
-| `GET /api/v1/design-projects/:id` | Guest owner | Resume stored draft | Implemented; inaccessible IDs return 404 |
-| `PATCH /api/v1/design-projects/:id` | Guest/user owner | Versioned location update | Implemented; stale writes return 409 |
-| `DELETE /api/v1/design-projects/:id` | Guest/user owner | Versioned archive | Implemented; ordered designs cannot be archived |
-| `PATCH /api/v1/design-projects/:id/design` | Guest/user owner | Save validated personalization and canonical geometry | Implemented; approved/archived projects are locked |
-| `POST /api/v1/design-projects/:id/approve` | Guest/user owner | Recompute geometry and freeze a confirmed version | Implemented; all confirmations must be literal `true` |
-| `POST /api/v1/design-projects/:id/duplicate` | Guest/user owner | Copy saved project into a new editable aggregate | Implemented; approval metadata is never copied |
-| `POST /api/v1/design-projects/:id/claim` | Supabase user + matching guest session | Transfer guest ownership | Implemented; explicit action and audit record |
+| `GET /api/v1/locations/search?q=&lat=&lng=` | Public + hashed-network limit | Normalized Mapbox search | Implemented; optional proximity; 60 requests/minute |
+| `GET /api/v1/locations/reverse?lat=&lng=` | Public + hashed-network limit | Normalized Mapbox reverse geocode | Implemented; shared 60 requests/minute search budget |
+| `POST /api/v1/design-projects` | Guest + tenant/guest limit | Validate/create project | Implemented with opaque session cookie; 20 creates/5 minutes |
+| `GET /api/v1/design-projects/:id` | Guest owner + tenant/actor limit | Resume stored draft | Implemented; inaccessible IDs return 404; 120 reads/minute |
+| `PATCH /api/v1/design-projects/:id` | Guest/user owner + tenant/actor limit | Versioned location update | Implemented; stale writes return 409; shared 120 mutations/minute |
+| `DELETE /api/v1/design-projects/:id` | Guest/user owner + tenant/actor limit | Versioned archive | Implemented; ordered designs cannot be archived; shared mutation budget |
+| `PATCH /api/v1/design-projects/:id/design` | Guest/user owner + tenant/actor limit | Save validated personalization and canonical geometry | Implemented; approved/archived projects are locked; shared mutation budget |
+| `POST /api/v1/design-projects/:id/approve` | Guest/user owner + tenant/actor limit | Recompute geometry and freeze a confirmed version | Implemented; all confirmations must be literal `true`; 20 approvals/minute |
+| `POST /api/v1/design-projects/:id/duplicate` | Guest/user owner + tenant/actor limit | Copy saved project into a new editable aggregate | Implemented; approval metadata is never copied; shared mutation budget |
+| `POST /api/v1/design-projects/:id/claim` | Supabase user + matching guest session + tenant/user limit | Transfer guest ownership | Implemented; explicit action and audit record; shared mutation budget |
 | `GET /api/v1/auth/session` | Optional Supabase session | Return non-sensitive auth readiness/identity summary | Implemented; no-store |
 | `GET /api/v1/cart` | Guest/user owner | Load or create the actor's active/pending cart | Implemented; account access claims/merges its guest cart |
 | `POST /api/v1/cart/items` | Guest/user owner | Add one owned approved design at current server price | Implemented; no client price or tenant field accepted |
@@ -44,7 +44,7 @@
 | `POST /api/v1/production/jobs/:jobId/qc` | Active tenant staff with `production:manage` | Required QC pass/fail | Implemented; pass requires every check |
 | `GET /api/v1/production/orders/:orderId` | Active tenant staff with `order:read` | Paid order, snapshots, jobs, and audit | Implemented; tenant scoped |
 | `POST /api/v1/production/exports` | Active tenant staff with `export:generate` | Generate/store versioned SVG from job snapshot | Implemented; job ID/version/idempotency only |
-| `GET /api/v1/production/files/:fileId/download` | Active tenant staff with `export:generate` | Authorized private file delivery | Implemented; checksum/size verified and audited |
+| `GET /api/v1/production/files/:fileId/download` | Active tenant staff with `export:generate` + tenant/operator limit | Authorized private file delivery | Implemented; checksum/size verified and audited; 30 downloads/minute |
 | `POST /api/v1/storefront/shopify/connect` | No installation authority | Reject legacy manual initiation with `SHOPIFY_INSTALL_FROM_SHOPIFY_REQUIRED` | Retired for App Store compliance |
 | `GET /api/v1/storefront/shopify/install` | Legacy bookmark only | Redirect to non-authoritative App Home; accepts no shop/tenant authority | Retired for App Store compliance |
 | `GET /api/v1/storefront/shopify/callback` | Legacy bookmark only | Redirect to non-authoritative App Home; performs no token exchange | Retired for App Store compliance |
@@ -84,9 +84,10 @@ missing-object delete.
 
 ## Request rate limiting
 
-The development-accepted limiter covers the standalone install entry, Shopify
-storefront session/search/preview/approval calls, tenant-scoped catalog imports
-and production exports, verified-shop lifecycle/compliance webhooks, and
+The development-accepted limiter covers Shopify storefront
+session/search/preview/approval calls, direct guest/user design create/read/write/approve,
+direct Mapbox lookup, tenant-scoped catalog imports, production exports and
+private production downloads, verified-shop lifecycle/compliance webhooks, and
 embedded billing reads/synchronization. Counters are atomically incremented in
 `RequestRateLimitBucket`; the table has RLS enabled and no direct `anon` or
 `authenticated` privileges. Exceeded requests return `429` with `Retry-After`
@@ -94,10 +95,8 @@ and bounded rate metadata. Limiter persistence failures return `503` rather
 than silently bypassing the control. The authenticated daily worker removes
 expired buckets so hashed operational subjects do not accumulate indefinitely.
 
-Direct non-Shopify design/location endpoints and private file downloads remain
-in the next abuse-control increment. Production also needs provider-edge
-firewall rules and load/failure acceptance; application rate limits are not a
-DDoS service.
+Production still needs provider-edge firewall rules and hosted load/failure
+acceptance; application rate limits are not a DDoS service.
 
 Production endpoints fail closed when Supabase identity or active tenant membership is absent. No endpoint accepts tenant, staff role, order status, production status, price, approved snapshot, SVG content, storage path, checksum, or byte size as authoritative browser input.
 

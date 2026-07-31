@@ -8,7 +8,13 @@ import {
   updateOwnedDesignLocation,
 } from "@/lib/db/design-project-repository";
 import { updateLocationProjectSchema } from "@/lib/domain/design/project";
+import { tenantActorRateLimitSubject } from "@/lib/domain/security/request-rate-limit";
 import { resolveProjectActor } from "@/lib/security/project-access";
+import {
+  enforceRequestRateLimit,
+  requestRateLimitErrorResponse,
+  requestRateLimitPolicies,
+} from "@/lib/security/request-rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +32,16 @@ async function projectAccess(context: RouteContext) {
   if (!catalog.persistent) return null;
   const resolved = await resolveProjectActor(catalog.tenant.id);
   if (!resolved.actor.ownerUserId && !resolved.actor.guestSessionId) return null;
-  return { projectId, tenantId: catalog.tenant.id, actor: resolved.actor };
+  return {
+    projectId,
+    tenantId: catalog.tenant.id,
+    actor: resolved.actor,
+    rateLimitSubject: tenantActorRateLimitSubject({
+      tenantId: catalog.tenant.id,
+      userId: resolved.actor.ownerUserId,
+      guestSessionId: resolved.actor.guestSessionId,
+    }),
+  };
 }
 
 function repositoryError(error: DesignProjectRepositoryError) {
@@ -47,6 +62,10 @@ export async function GET(_request: Request, context: RouteContext) {
       { error: { code: "PROJECT_NOT_FOUND" } },
       { status: 404, headers: privateResponseHeaders },
     );
+    await enforceRequestRateLimit({
+      policy: requestRateLimitPolicies.designRead,
+      subject: access.rateLimitSubject,
+    });
     const project = await getOwnedDesignProject(access);
     if (!project) return Response.json(
       { error: { code: "PROJECT_NOT_FOUND" } },
@@ -54,6 +73,8 @@ export async function GET(_request: Request, context: RouteContext) {
     );
     return Response.json({ data: project }, { headers: privateResponseHeaders });
   } catch (error) {
+    const rateLimitResponse = requestRateLimitErrorResponse(error, privateResponseHeaders);
+    if (rateLimitResponse) return rateLimitResponse;
     console.error("design_project.read_failed", error);
     return Response.json(
       { error: { code: "PROJECT_READ_FAILED", message: "The saved design is unavailable." } },
@@ -77,11 +98,17 @@ export async function PATCH(request: Request, context: RouteContext) {
       { error: { code: "PROJECT_NOT_FOUND" } },
       { status: 404, headers: privateResponseHeaders },
     );
+    await enforceRequestRateLimit({
+      policy: requestRateLimitPolicies.designMutation,
+      subject: access.rateLimitSubject,
+    });
     return Response.json(
       { data: await updateOwnedDesignLocation({ ...access, project: body.data }) },
       { headers: privateResponseHeaders },
     );
   } catch (error) {
+    const rateLimitResponse = requestRateLimitErrorResponse(error, privateResponseHeaders);
+    if (rateLimitResponse) return rateLimitResponse;
     if (error instanceof DesignProjectRepositoryError) return repositoryError(error);
     console.error("design_project.update_failed", error);
     return Response.json(
@@ -105,11 +132,17 @@ export async function DELETE(request: Request, context: RouteContext) {
       { error: { code: "PROJECT_NOT_FOUND" } },
       { status: 404, headers: privateResponseHeaders },
     );
+    await enforceRequestRateLimit({
+      policy: requestRateLimitPolicies.designMutation,
+      subject: access.rateLimitSubject,
+    });
     return Response.json(
       { data: await archiveOwnedDesignProject({ ...access, expectedVersion: body.data.expectedVersion }) },
       { headers: privateResponseHeaders },
     );
   } catch (error) {
+    const rateLimitResponse = requestRateLimitErrorResponse(error, privateResponseHeaders);
+    if (rateLimitResponse) return rateLimitResponse;
     if (error instanceof DesignProjectRepositoryError) return repositoryError(error);
     console.error("design_project.archive_failed", error);
     return Response.json(
