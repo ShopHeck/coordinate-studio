@@ -248,8 +248,9 @@ test("rejects an invalid Shopify privacy signature before parsing or database ac
 });
 
 test("ships minimum Shopify scopes, mandatory compliance topics, app proxy, and lifecycle webhooks", async () => {
-  const [config, productionConfig, nextConfig, extensionConfig, block, script, repository, privacyRoute, privacyMigration] = await Promise.all([
+  const [config, stagingConfig, productionConfig, nextConfig, extensionConfig, block, script, repository, privacyRoute, privacyMigration] = await Promise.all([
     readFile(new URL("../shopify.app.toml", import.meta.url), "utf8"),
+    readFile(new URL("../shopify.app.staging.toml", import.meta.url), "utf8"),
     readFile(new URL("../shopify.app.production.toml", import.meta.url), "utf8"),
     readFile(new URL("../next.config.ts", import.meta.url), "utf8"),
     readFile(new URL("../extensions/coordinate-studio/shopify.extension.toml", import.meta.url), "utf8"),
@@ -267,11 +268,16 @@ test("ships minimum Shopify scopes, mandatory compliance topics, app proxy, and 
   assert.match(config, /topics\s*=\s*\[[^\]]*"products\/update"[^\]]*"products\/delete"[^\]]*"app\/uninstalled"[^\]]*\]/s);
   assert.match(config, /topics\s*=\s*\["orders\/paid"\][\s\S]*include_fields\s*=\s*\[[^\]]*"line_items"[^\]]*\]/s);
   assert.match(config, /uri\s*=\s*"https:\/\/[^"]+\/api\/webhooks\/storefront\/shopify"/);
-  for (const appConfig of [config, productionConfig]) {
+  for (const appConfig of [config, stagingConfig, productionConfig]) {
     assert.match(appConfig, /compliance_topics\s*=\s*\[[^\]]*"customers\/data_request"[^\]]*"customers\/redact"[^\]]*"shop\/redact"[^\]]*\]/s);
-    assert.match(appConfig, /uri\s*=\s*"https:\/\/studio\.ourcoordinates\.com\/api\/webhooks\/storefront\/shopify\/compliance"/);
     assert.doesNotMatch(appConfig, /read_customers|read_all_orders/);
   }
+  for (const appConfig of [config, stagingConfig]) {
+    assert.match(appConfig, /application_url\s*=\s*"https:\/\/staging-studio\.ourcoordinates\.com\/shopify"/);
+    assert.match(appConfig, /uri\s*=\s*"https:\/\/staging-studio\.ourcoordinates\.com\/api\/webhooks\/storefront\/shopify\/compliance"/);
+  }
+  assert.match(productionConfig, /application_url\s*=\s*"https:\/\/studio\.ourcoordinates\.com\/shopify"/);
+  assert.match(productionConfig, /uri\s*=\s*"https:\/\/studio\.ourcoordinates\.com\/api\/webhooks\/storefront\/shopify\/compliance"/);
   assert.ok(
     privacyRoute.indexOf("if (!await verifyShopifyWebhook") < privacyRoute.indexOf("const normalized = normalizeShopifyPrivacyRequest"),
     "privacy webhook must verify HMAC before parsing the body",

@@ -1,0 +1,36 @@
+# Staging app configuration. This app, its OAuth secret, webhooks, data, and
+# review store must remain isolated from the public production app.
+
+client_id = "03e1c500613fa8a5f61e16512ef2345e"
+application_url = "https://staging-studio.ourcoordinates.com/shopify"
+embedded = true
+name = "Coordinate Studio Staging"
+
+[access_scopes]
+scopes = "read_products,read_orders,write_app_proxy"
+optional_scopes = [ ]
+use_legacy_install_flow = false
+
+[app_proxy]
+url = "https://staging-studio.ourcoordinates.com/api/shopify/storefront"
+prefix = "apps"
+subpath = "coordinate-studio"
+
+[auth]
+redirect_urls = [ ]
+
+[webhooks]
+api_version = "2026-07"
+
+[[webhooks.subscriptions]]
+compliance_topics = ["customers/data_request", "customers/redact", "shop/redact"]
+uri = "https://staging-studio.ourcoordinates.com/api/webhooks/storefront/shopify/compliance"
+
+[[webhooks.subscriptions]]
+topics = ["products/update", "products/delete", "app/uninstalled"]
+uri = "https://staging-studio.ourcoordinates.com/api/webhooks/storefront/shopify"
+
+[[webhooks.subscriptions]]
+topics = ["orders/paid"]
+uri = "https://staging-studio.ourcoordinates.com/api/webhooks/storefront/shopify"
+include_fields = ["id", "admin_graphql_api_id", "name", "currency", "current_subtotal_price", "current_total_price", "financial_status", "processed_at", "line_items"]

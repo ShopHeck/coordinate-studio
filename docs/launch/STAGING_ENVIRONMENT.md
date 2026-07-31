@@ -1,0 +1,51 @@
+# Coordinate Studio staging environment
+
+**Implemented:** July 31, 2026
+**Purpose:** Production-like acceptance using synthetic data only
+
+## Environment inventory
+
+| Boundary | Staging resource |
+| --- | --- |
+| Canonical origin | `https://staging-studio.ourcoordinates.com` |
+| Vercel project | `shophecks-projects/coordinate-studio-staging` |
+| Supabase project | `Coordinate Studio Staging` (`cvfigwholxcaspzuyagn`) |
+| Supabase region/database | `us-east-2`, PostgreSQL 17, SSL enforced |
+| Shopify app | `Coordinate Studio Staging` (`403502268417`) |
+| Shopify version | `coordinate-studio-staging-1` |
+| Primary staging store | `coordinate-studio-dev.myshopify.com` |
+| Isolation store | `coordinate-studio-isolation.myshopify.com` |
+| Secret scope | Infisical project `fda0e443-f062-4953-8a42-f5c1aa20309c`, environment `staging` |
+| Billing mode | `observe`; Partner/App Pricing authority not yet configured |
+
+Production remains on `https://studio.ourcoordinates.com` and the separately identified public Shopify app. Never point the staging Shopify client ID at the production origin or copy a staging service-role, encryption, session, cron, or Shopify secret into production.
+
+## Promotion-safe workflow
+
+1. Put staging-only credentials in Infisical Staging. Never use populated env files.
+2. Run secret-bearing commands only with `infisical-agent-run --env staging -- <command>`.
+3. Apply reviewed Prisma migrations to staging and confirm `prisma migrate status` before deploying application code.
+4. Push `supabase/config.toml` only with an explicit `--project-ref cvfigwholxcaspzuyagn` argument.
+5. Deploy the web application to the `coordinate-studio-staging` Vercel project.
+6. Release Shopify configuration with `shopify.app.staging.toml`; the default `shopify.app.toml` is also fail-safe pointed at staging, while `shopify.app.production.toml` remains the explicit production configuration.
+7. Prove both staging stores resolve different server-derived tenants and that neither can read or mutate the other store's records.
+8. Run Storage, privacy-worker, rate-limit, install/reinstall, product, theme, cart, paid-order, and compliance acceptance. Store no real customer data in staging.
+9. Record remaining external gates. Passing staging does not authorize a production deploy or Shopify submission.
+
+## Accepted on July 31
+
+- Domain DNS and TLS verified by Vercel; `/api/health` reports database, Supabase, Storage, privacy worker, Mapbox, and Shopify ready.
+- All 16 migrations and the repeatable seed pass against the isolated staging database.
+- The Prisma runtime validates the Supabase certificate chain with the pinned public Supabase Root 2021 CA.
+- Production-export and privacy-artifact private Storage smokes pass, including byte comparison and cleanup.
+- Privacy worker database/Storage tests pass; unauthenticated hosted execution returns `401` and the staging cron credential returns `200`.
+- Atomic request-limit, RLS, and browser-role revocation database checks pass.
+- `Coordinate Studio Dev` and `Coordinate Studio Isolation` both bootstrap successfully with distinct workspaces, current minimum scopes, and staging-only encrypted connections.
+
+## Remaining staging gates
+
+- Configure a separately scoped staging Partner API client and App Pricing plan mapping, then pass upgrade, downgrade, cancellation, denial, recovery, and reinstall in `observe` before testing `enforce`.
+- Trigger and verify real Shopify mandatory compliance deliveries and inspect Shopify/Vercel delivery logs.
+- Complete a full selected-product import, physical calibration, theme-block, location, approval, cart, paid-order, immutable-job, and SVG round trip with synthetic staging fixtures.
+- Add edge firewall rules, hosted load/failure tests, alerts, dead-letter monitoring, and a restore rehearsal.
+- Replace or independently verify any shared public provider token before declaring the no-shared-credentials gate complete.

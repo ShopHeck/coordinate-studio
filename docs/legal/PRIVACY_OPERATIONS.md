@@ -69,13 +69,13 @@ future review time.
 | Raw Shopify compliance body | Locate request scope | 0 days | Process in memory; never persist | Code-enforced |
 | Shopify OAuth access/refresh credentials | Store connection | Until disconnect/uninstall/redact | Blank ciphertext, expiry, and scopes immediately | Code-enforced |
 | Shopify merchant identities | Embedded authorization | Until verified shop redaction | Delete matching identities | Code-enforced |
-| Compliance evidence | Prove receipt, action, and deadline | 24 months after completion | Delete evidence while preserving monthly aggregate metrics | Development-enforced; staging/production schedule pending |
-| Unpurchased guest design/location | Customer draft recovery | 90 days after inactivity | Delete project, elements, guest session, and unreferenced cart state | Development-enforced; staging/production schedule pending |
-| Approved but unordered storefront design | Cart recovery and support | 90 days after expiry | Delete session/project if no order reference exists | Development-enforced; staging/production schedule pending |
-| Completed design/location snapshot | Production correction and dispute window | 180 days after completion | Delete the entire immutable item/job/file record; retain typed non-sensitive line summary and accounting order | Development-enforced; staging/production schedule pending |
+| Compliance evidence | Prove receipt, action, and deadline | 24 months after completion | Delete evidence while preserving monthly aggregate metrics | Staging scheduled; real-event rehearsal and production pending |
+| Unpurchased guest design/location | Customer draft recovery | 90 days after inactivity | Delete project, elements, guest session, and unreferenced cart state | Staging scheduled; synthetic expiry rehearsal and production pending |
+| Approved but unordered storefront design | Cart recovery and support | 90 days after expiry | Delete session/project if no order reference exists | Staging scheduled; synthetic expiry rehearsal and production pending |
+| Completed design/location snapshot | Production correction and dispute window | 180 days after completion | Delete the entire immutable item/job/file record; retain typed non-sensitive line summary and accounting order | Staging scheduled; synthetic expiry rehearsal and production pending |
 | Minimal accounting/order summary | Tax, accounting, fraud, dispute | Up to 7 years when applicable | Delete after legal/accounting period | Legal basis and runner pending |
-| Mirrored Shopify product media | Accurate 1:1 product preview | Connection lifetime plus active production need | Delete through the Storage API, then delete render/media/source metadata | Development-enforced; staging/production schedule pending |
-| Application audit records | Security and change accountability | 24 months unless incident/legal hold | Delete after tenant-wide legal-hold check | Development-enforced; staging/production schedule pending |
+| Mirrored Shopify product media | Accurate 1:1 product preview | Connection lifetime plus active production need | Delete through the Storage API, then delete render/media/source metadata | Staging Storage deletion accepted; real-event rehearsal and production pending |
+| Application audit records | Security and change accountability | 24 months unless incident/legal hold | Delete after tenant-wide legal-hold check | Staging scheduled; legal-hold rehearsal and production pending |
 | Backups | Disaster recovery | Rolling provider period, target 35 days | Expire automatically; no restore to production without replaying deletions | Provider setting and restore drill pending |
 
 The final three status values above matter: a documented target is not the same
@@ -135,23 +135,24 @@ The worker performs these jobs:
    24-month completed request counts, and deletes old request/audit evidence.
 
 Development acceptance uses disposable tenant fixtures and verifies that no
-fixtures or Storage objects remain. Before enabling a production schedule,
-configure a separately scoped `CRON_SECRET`, apply both worker migrations,
-run the database and Storage smoke tests in staging, inspect dead letters, and
-perform the backup deletion-replay drill.
+fixtures or Storage objects remain. Staging now has a separately scoped
+`CRON_SECRET`, the worker migrations, private Storage smokes, and a hosted
+authorization check. Before enabling a production schedule, inspect and
+rehearse staging dead letters, run real Shopify privacy deliveries, and perform
+the backup deletion-replay drill.
 
 ## Launch gates
 
-- Apply the migration to staging and production through the normal
-  credential-injected migration workflow. The development database migration,
-  RLS, and browser-role revocation are accepted.
+- Apply the migration to production through the normal credential-injected
+  migration workflow. Development and staging migrations, RLS, and browser-role
+  revocation are accepted.
 - Exercise valid, invalid-HMAC, duplicate, cross-shop, large-ID,
   customer-redaction, and shop-redaction events. The development flow passes;
   repeat on staging and with real Shopify delivery logs.
-- Apply and rehearse the durable-worker migrations in staging and production;
-  development database, lease, retry, export, purge, and 90/180-day flows pass.
-- Configure a distinct `CRON_SECRET` in each deployment environment and verify
-  one authenticated scheduled delivery plus one rejected delivery.
+- Apply the durable-worker migrations to production and rehearse real events in
+  staging; development flows and staging database/Storage boundaries pass.
+- Configure a distinct `CRON_SECRET` in production. Staging already proves one
+  authenticated hosted delivery and one rejected delivery.
 - Confirm Supabase backup duration and rehearse deletion after restore.
 - Obtain legal review of Privacy Policy, Terms, merchant DPA, legal bases, and
   seven-year accounting retention.

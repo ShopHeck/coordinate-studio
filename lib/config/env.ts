@@ -41,6 +41,10 @@ export const serverEnvSchema = z.object({
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 
+export function isDeployedAppEnv(appEnv: ServerEnv["APP_ENV"]) {
+  return appEnv === "staging" || appEnv === "production";
+}
+
 export function getServerEnv(): ServerEnv {
   const parsed = serverEnvSchema.safeParse(process.env);
   if (!parsed.success) {
@@ -88,6 +92,8 @@ export function integrationReadiness() {
 export function applicationBaseUrl(requestUrl: string) {
   const env = getServerEnv();
   if (env.NEXT_PUBLIC_APP_URL) return new URL(env.NEXT_PUBLIC_APP_URL).origin;
-  if (env.APP_ENV === "production") throw new Error("NEXT_PUBLIC_APP_URL is required in production.");
+  if (isDeployedAppEnv(env.APP_ENV)) {
+    throw new Error(`NEXT_PUBLIC_APP_URL is required in ${env.APP_ENV}.`);
+  }
   return new URL(requestUrl).origin;
 }

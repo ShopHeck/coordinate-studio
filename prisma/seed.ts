@@ -2,13 +2,15 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { MembershipRole, MembershipStatus, PrismaClient, ProductStatus } from "@prisma/client";
 import { config } from "dotenv";
 
+import { prismaPgConfig } from "../lib/db/connection";
+
 config({ path: ".env.local", quiet: true });
 config({ quiet: true });
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error("DATABASE_URL is required to seed Coordinate Studio.");
 
-const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+const prisma = new PrismaClient({ adapter: new PrismaPg(prismaPgConfig(connectionString)) });
 
 const templates = [
   { slug: "minimal-coordinates", name: "Minimal Coordinates", description: "Coordinates centered with maximum breathing room.", slots: ["coordinates"] },

@@ -4,10 +4,11 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 
 import { requireEnv } from "@/lib/config/env";
+import { prismaPgConfig } from "@/lib/db/connection";
 import { databaseReadRetryDelayMs, isRetryableDatabaseReadError } from "@/lib/db/read-retry";
 
 function createPrismaClient() {
-  const adapter = new PrismaPg({ connectionString: requireEnv("DATABASE_URL") });
+  const adapter = new PrismaPg(prismaPgConfig(requireEnv("DATABASE_URL")));
   return new PrismaClient({ adapter });
 }
 

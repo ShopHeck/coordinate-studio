@@ -2,7 +2,7 @@ import "server-only";
 
 import { cookies } from "next/headers";
 
-import { getServerEnv, requireEnv } from "@/lib/config/env";
+import { getServerEnv, isDeployedAppEnv, requireEnv } from "@/lib/config/env";
 import { findGuestSession, GUEST_SESSION_COOKIE } from "@/lib/db/guest-session-repository";
 import { syncSupabaseUser } from "@/lib/db/user-repository";
 import { getSupabaseIdentity } from "@/lib/integrations/supabase/server";
@@ -23,7 +23,7 @@ function accessCookieOptions() {
   const env = getServerEnv();
   return {
     httpOnly: true,
-    secure: env.APP_ENV === "production",
+    secure: isDeployedAppEnv(env.APP_ENV),
     sameSite: "lax" as const,
     path: "/",
     maxAge: env.GUEST_SESSION_DAYS * 24 * 60 * 60,

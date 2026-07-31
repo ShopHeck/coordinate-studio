@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { applicationBaseUrl, getServerEnv, requireEnv } from "@/lib/config/env";
+import { applicationBaseUrl, getServerEnv, isDeployedAppEnv, requireEnv } from "@/lib/config/env";
 import { getPublicCatalog } from "@/lib/db/catalog-repository";
 import { normalizeShopifyShopDomain } from "@/lib/domain/storefront/product";
 import { buildShopifyAuthorizationUrl, shopifyConfigured } from "@/lib/integrations/storefronts/shopify";
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
     response.cookies.set(SHOPIFY_OAUTH_COOKIE, state, {
       httpOnly: true,
       sameSite: "lax",
-      secure: getServerEnv().APP_ENV === "production",
+      secure: isDeployedAppEnv(getServerEnv().APP_ENV),
       path: "/api/v1/storefront/shopify/callback",
       maxAge: 10 * 60,
     });

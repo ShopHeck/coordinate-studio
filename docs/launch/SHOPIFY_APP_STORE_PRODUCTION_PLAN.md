@@ -187,10 +187,11 @@ redaction, shop credential redaction, private merchant export, Storage API media
 purge, leased retries, 90/180-day retention, 24-month evidence aggregation, and
 fixture cleanup pass. Atomic HMAC-hashed/server-derived rate limits now cover
 the Shopify install, storefront design, import, export, webhook, compliance,
-and billing boundaries in Development. Direct design/location/download limits,
-edge firewall acceptance, staging/production migrations, a separately scoped
-scheduler secret and delivery, monitoring, restore rehearsal, and counsel
-approval remain before this milestone can pass.
+and billing boundaries in Development. The isolated staging schema, private
+Storage, two-store embedded boundary, and separately scoped authenticated
+scheduler now pass. Direct design/location/download limits, real compliance
+delivery, edge/firewall load acceptance, production migrations, monitoring,
+restore rehearsal, and counsel approval remain before this milestone can pass.
 
 ### Milestone 7 — Listing, review package, and controlled launch
 
@@ -231,6 +232,8 @@ Expected implementation effort is roughly **37–59 focused engineering days** b
 | Production | Approved merchant stores | Live Shopify App Pricing | Tenant production data | Controlled cohort then public availability |
 
 No environment may share provider credentials, webhook secrets, encryption keys, storage buckets, or billing configuration with another environment.
+
+**Staging status (2026-07-31):** Implemented with Supabase project `cvfigwholxcaspzuyagn`, Vercel project `coordinate-studio-staging`, permanent origin `https://staging-studio.ourcoordinates.com`, Shopify app `403502268417`, active version `coordinate-studio-staging-1`, and the dedicated `Coordinate Studio Dev` plus `Coordinate Studio Isolation` stores. Database/Auth/Storage, app credentials, credential encryption, session hashing, and cron delivery are scoped through Infisical Staging. Shopify App Pricing Partner credentials and lifecycle acceptance are intentionally still absent; staging remains `observe` until that separate authority exists and passes the lifecycle matrix.
 
 ## Submission definition of done
 

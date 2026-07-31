@@ -1,6 +1,6 @@
 import "server-only";
 
-import { getServerEnv, requireEnv } from "@/lib/config/env";
+import { getServerEnv, isDeployedAppEnv, requireEnv } from "@/lib/config/env";
 import { withPrisma, withPrismaRead } from "@/lib/db/client";
 import { createGuestToken, hashGuestToken, isGuestToken } from "@/lib/security/guest-token";
 
@@ -16,7 +16,7 @@ export function guestSessionCookieOptions() {
   const env = getServerEnv();
   return {
     httpOnly: true,
-    secure: env.APP_ENV === "production",
+    secure: isDeployedAppEnv(env.APP_ENV),
     sameSite: "lax" as const,
     path: "/",
     maxAge: env.GUEST_SESSION_DAYS * 24 * 60 * 60,

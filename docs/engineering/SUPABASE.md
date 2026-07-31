@@ -1,17 +1,15 @@
 # Supabase environment
 
-## Hosted project
+## Hosted projects
 
-| Field | Value |
-| --- | --- |
-| Organization | HeckHoldings |
-| Project | Coordinate Studio |
-| Project reference | `mvuwnhchmxkokaxbrwua` |
-| Region | `us-east-2` |
-| PostgreSQL | 17 |
-| Local link | `supabase link` complete; transient metadata is ignored |
+| Environment | Organization | Project | Project reference | Region | PostgreSQL |
+| --- | --- | --- | --- | --- | --- |
+| Development/current production baseline | HeckHoldings | Coordinate Studio | `mvuwnhchmxkokaxbrwua` | `us-east-2` | 17 |
+| Staging | HeckHoldings | Coordinate Studio Staging | `cvfigwholxcaspzuyagn` | `us-east-2` | 17 |
 
-The project URL and publishable browser key are stored in ignored `.env.local`. The database password, database URLs, secret/service-role keys, and session HMAC secret must never be committed or placed in browser-prefixed environment variables.
+The local Supabase link is transient and ignored. Staging values live only in the Infisical `staging` environment and the `coordinate-studio-staging` Vercel project. Project URLs and publishable browser keys may be exposed to the browser; database passwords, database URLs, secret/service-role keys, session HMAC secrets, and cron secrets must never be committed or placed in browser-prefixed environment variables.
+
+The checked-in `supabase/config.toml` is the reviewed staging Auth/SSL contract. It pins the staging Site URL and callback allowlist, keeps confirmed-email and TOTP behavior enabled, and enables database SSL enforcement. Push it only to the explicit staging project reference; production promotion requires a separately reviewed configuration.
 
 ## Applied state
 
@@ -32,13 +30,25 @@ The project URL and publishable browser key are stored in ignored `.env.local`. 
 
 Standard Next.js development and Vercel-style Node deployment use the Supavisor session endpoint in this repository. It is IPv4-compatible and works with the Prisma PostgreSQL driver adapter. Migrations use the session endpoint on IPv4-only networks; an IPv6-capable environment may use the direct database endpoint.
 
+Hosted Supabase and Supavisor certificates chain to the public Supabase Root 2021 CA, which is not in the default Node trust store. The Prisma adapter removes conflicting URL SSL options and pins that public CA with certificate verification enabled. Do not replace this with `rejectUnauthorized: false` or a persistent `sslmode=no-verify` connection. Direct database smoke scripts may use a local one-command compatibility override only when the local machine's PostgreSQL client cannot load the pinned CA; deployed application traffic remains CA-verified.
+
 Repositories that are explicitly read-only use a short, bounded retry when the pooler cannot establish a connection. Mutations, transactions, checkout creation, webhook reduction, and other writes are never transport-retried automatically: optimistic versions and provider idempotency determine whether an explicit retry is safe. This prevents a lost response from duplicating a write whose first attempt may have committed.
 
 The Vinext/Cloudflare worker preview builds successfully but raw `node-postgres` traffic to Supabase is not a completed deployment path. Before choosing Cloudflare Workers/Sites for production, put Prisma behind a supported edge connection layer such as Prisma Accelerate or Cloudflare Hyperdrive and rerun all repository/transaction tests. The default `npm run dev` and `npm run build` therefore use the standard Next.js runtime; worker compatibility remains available through the `:worker` scripts.
 
+## Staging acceptance — July 31, 2026
+
+- All 16 reviewed Prisma migrations applied to staging and `prisma migrate status` is current.
+- The repeatable seed passes through the CA-pinned Prisma adapter.
+- Private production-export and privacy-export upload/download/delete smokes pass; mirrored-media Storage API deletion passes.
+- RLS and browser-role revocation smokes pass for Shopify identity, calibration, design sessions, privacy workers, and the atomic rate limiter.
+- The staging Auth Site URL and callback allowlist target `https://staging-studio.ourcoordinates.com`; email confirmation, 8-character OTPs, TOTP enrollment/verification, and SSL enforcement are enabled.
+- Both `coordinate-studio-dev.myshopify.com` and `coordinate-studio-isolation.myshopify.com` provision distinct embedded merchant workspaces through the staging app.
+- The authenticated privacy worker returns `200`; the same route without its environment-specific bearer secret returns `401`.
+
 ## Remaining hosted acceptance
 
 1. Open the newest `shopheckllc@gmail.com` magic link while Coordinate Studio is running on port 3012; prove callback, session, dashboard access, and explicit guest-project claiming.
-2. Add `SUPABASE_SERVICE_ROLE_KEY` to the hosting provider's server-only secret store for export upload/download. Never use a `NEXT_PUBLIC_` name.
-3. Add the production hostname and callback URL to Supabase Auth after hosting is chosen.
-4. Run the Sprint 2–5 API journeys against staging, including Stripe webhook replay and a staff production/export round trip.
+2. Run the full customer design/cart/order and staff production/export browser journeys against staging.
+3. Rehearse database restore and backup deletion in staging.
+4. Promote a separately reviewed Auth URL/SSL contract to the production Supabase project; never reuse staging credentials.
