@@ -12,8 +12,8 @@ import { getServerEnv, requireEnv } from "@/lib/config/env";
 import { withPrisma, withPrismaRead } from "@/lib/db/client";
 import { catalogRenderTransformSchema } from "@/lib/domain/catalog/render-profile";
 import { normalizeLocationProject } from "@/lib/domain/design/project";
+import { buildDesignDocument } from "@/lib/domain/design/build-document";
 import {
-  buildDesignDocument,
   personalizationSchema,
   templateSlugs,
   type DesignDocument,

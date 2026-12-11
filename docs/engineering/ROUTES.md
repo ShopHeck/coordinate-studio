@@ -48,7 +48,7 @@ Legend: **Public** = anonymous; **Owner** = customer-owned/guest token; **Staff*
 - Guest confirmation/design access uses separate random tokens in secure cookies or one-time claims, not raw database IDs in query strings.
 - Map/canvas modules load only on routes that use them.
 - Interactive Mapbox code is dynamically imported only when its public token exists; manual entry is always present.
-- React Konva is dynamically imported only on the project designer; its canvas has a DOM text alternative and no authoritative state.
+- The project designer renders the shared outline SVG (`lib/domain/design/render-svg.ts`) as an image with a text alternative; it lazily imports only the selected outline font and holds no authoritative state.
 - Supabase sessions are refreshed in `proxy.ts`; each protected read still validates identity and resource ownership server-side.
 - Commerce routes never accept tenant or price authority. Pending checkout disables cart mutation, and confirmation reflects only persisted webhook state.
 - Dashboard routes validate Supabase identity, active membership, and exact capability before every read or mutation. The browser never supplies tenant or role authority.

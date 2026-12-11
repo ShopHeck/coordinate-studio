@@ -8,8 +8,9 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ProductMockup } from "@/components/product/product-mockup";
 import type { CatalogDesignTemplate, CatalogProduct } from "@/lib/domain/catalog/types";
+import { useGlyphFont } from "@/components/designer/use-glyph-font";
+import { layoutDesignDocument } from "@/lib/domain/design/layout";
 import {
-  buildDesignDocument,
   defaultPersonalization,
   isStudioCanvasState,
   templateSlugs,
@@ -106,8 +107,10 @@ export function DesignStudio({
     : [];
   const selectedTemplate = compatibleTemplates.find((template) => template.id === personalization?.templateId) ?? compatibleTemplates[0];
   const templateSlug = templateSlugs.find((slug) => slug === selectedTemplate?.slug) ?? "minimal-coordinates";
-  const document = project && personalization && selected?.variant.engravingArea
-    ? buildDesignDocument({
+  const font = useGlyphFont(personalization?.fontFamily ?? "serif");
+  const document = project && personalization && selected?.variant.engravingArea && font
+    ? layoutDesignDocument({
+        font,
         templateSlug,
         personalization,
         engravingArea: selected.variant.engravingArea,
@@ -202,7 +205,7 @@ export function DesignStudio({
     window.location.assign("/account/designs");
   }
 
-  if (loadState === "loading") return <div className="studio-loading" role="status">Loading your saved design…</div>;
+  if (loadState === "loading" || (loadState !== "error" && project && personalization && selected?.variant.engravingArea && !font)) return <div className="studio-loading" role="status">Loading your saved design…</div>;
   if (loadState === "error" || !project || !personalization || !selected || !selectedTemplate || !document) {
     return <div className="designer-banner designer-banner-error" role="alert">This design is unavailable in the current browser or account session.</div>;
   }
@@ -309,7 +312,7 @@ export function DesignStudio({
           <div className="product-proof-shell">
             <div className="proof-caption"><span>{selected.variant.engravingArea?.widthMm} × {selected.variant.engravingArea?.heightMm} mm</span><span>Dashed line = safe margin</span></div>
             <ProductMockup productSlug={selected.product.slug} productName={selected.product.name} preview={selected.variant.preview} mode="production" showDefaultEngraving={false}>
-              <DesignCanvas document={document} />
+              {font && <DesignCanvas document={document} font={font} />}
             </ProductMockup>
           </div>
 

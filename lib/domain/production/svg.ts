@@ -1,4 +1,7 @@
+import type { DesignDocument } from "@/lib/domain/design/layout";
+import { renderDesignSvg } from "@/lib/domain/design/render-svg";
 import { approvedDesignSnapshotSchema, type ApprovedDesignSnapshot } from "@/lib/domain/production/snapshot";
+import { designFont } from "@/lib/domain/typography/fonts";
 
 function escapeXml(value: string) {
   return value
@@ -67,6 +70,19 @@ function dividerNode(element: ApprovedDesignSnapshot["document"]["elements"][num
 
 export function generateProductionSvg(snapshotInput: unknown, title: string) {
   const snapshot = approvedDesignSnapshotSchema.parse(snapshotInput);
+  if (snapshot.document.schemaVersion === 2) {
+    // Outline documents: text is exported as vector paths from the same glyph data the
+    // customer approved, so laser software never substitutes a different font.
+    const fontSet = snapshot.document.fontSet;
+    const body = renderDesignSvg(snapshot.document as DesignDocument, (family) => designFont(family, fontSet), {
+      color: "#000000",
+      title,
+      physical: true,
+    });
+    return `<?xml version="1.0" encoding="UTF-8"?>\n${body}`;
+  }
+  // Legacy fixed-millimetre documents approved before outline typography keep their
+  // original live-text export so already-approved orders are reproduced unchanged.
   const nodes = snapshot.document.elements.map((element, index) => {
     if (element.type === "text" || element.type === "coordinates") return textNode(element, index);
     if (element.type === "icon") return iconNode(element, index);

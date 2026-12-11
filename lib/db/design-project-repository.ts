@@ -10,8 +10,8 @@ import {
   type LocationProjectInput,
   type UpdateLocationProjectInput,
 } from "@/lib/domain/design/project";
+import { buildDesignDocument } from "@/lib/domain/design/build-document";
 import {
-  buildDesignDocument,
   isStudioCanvasState,
   personalizationSchema,
   templateSlugs,

@@ -9,6 +9,7 @@
   data-product-id="{{ product.id }}"
   data-variant-id="{{ current_variant.id }}"
   data-proxy-path="/apps/coordinate-studio"
+  data-cs-engine="{{ 'coordinate-studio-engine.js' | asset_url }}"
   aria-labelledby="{{ heading_id }}"
 >
   <header class="cs-personalizer__header">
@@ -65,7 +66,7 @@
         <div class="cs-personalizer__results" data-cs-results role="list" aria-live="polite" hidden></div>
 
         <div class="cs-personalizer__map-wrap" data-cs-map-wrap hidden>
-          <div class="cs-personalizer__map" data-cs-map role="application" aria-label="Interactive map. Click or drag to position your pin.">
+          <div class="cs-personalizer__map" data-cs-map role="application" tabindex="0" aria-label="Map. Drag, click, or use arrow keys to move the pin; plus and minus zoom.">
             <img data-cs-map-img alt="" width="480" height="240" decoding="async" draggable="false">
             <span class="cs-personalizer__map-pin" data-cs-map-pin aria-hidden="true"></span>
             <div class="cs-personalizer__map-zoom">
@@ -74,8 +75,8 @@
             </div>
           </div>
           <div class="cs-personalizer__map-meta">
-            <strong data-cs-map-coords>—</strong>
-            <span>Click or drag to fine-tune pin · © Mapbox</span>
+            <strong data-cs-map-coords aria-live="polite">—</strong>
+            <span>Drag, click, or use arrow keys · © Mapbox</span>
           </div>
         </div>
 

@@ -23,9 +23,22 @@ The gate fails when:
 - JavaScript introduces absolute remote URLs, synchronous XHR, `document.write`, or browser storage.
 - The stylesheet loses 44px controls or reduced-motion handling.
 - The block stops being product-template-scoped.
+- The lazily loaded layout engine exceeds 12,000 raw / 5,000 gzip bytes, any outline font exceeds 60,000 gzip bytes, a font loses its OFL notice, or the block references a font asset directly (fonts must load on demand).
+- Any generated asset contains non-ASCII bytes (storefront CDNs may omit a charset).
+
+Lazy assets: `coordinate-studio-engine.js` (shared layout and SVG renderer) and
+`coordinate-studio-font-{serif,sans,condensed}.js` load only after the shopper
+selects a place or interacts with the block; a product-page view that never engages
+downloads none of them. The controller finds them through the block's
+`data-cs-engine` asset URL.
 
 Accepted locally on July 31, 2026: 8,466 bytes JavaScript, 10,715 bytes CSS,
 8,500 bytes Liquid, and 8,114 bytes combined gzip.
+
+Accepted locally on December 11, 2026 (shared engine release): 9,161 bytes
+JavaScript, 11,991 bytes CSS, 9,780 bytes Liquid, 9,802 bytes combined eager gzip;
+lazy engine 3,436 bytes gzip; fonts 50,156 (serif), 23,941 (sans), and 23,872
+(condensed) bytes gzip.
 
 ## Release-candidate browser matrix
 
