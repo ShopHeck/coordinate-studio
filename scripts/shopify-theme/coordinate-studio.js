@@ -359,16 +359,12 @@
           })).cart;
         }
         approveBtn.textContent = "Adding…";
-        const sr = self.Shopify?.routes?.root || "/";
-        const r = await fetch(`${sr}cart/add.js`, {
-          method: "POST",
-          headers: HDR,
-          body: JSON.stringify({ items: [{ id: N(cart.variantId), quantity: 1, properties: cart.properties }] }),
-        });
-        if (!r.ok) throw new Error("CART");
-        location.assign(`${sr}cart`);
+        // Lazy cart handoff: form quantity, nested fee line, theme cart drawer.
+        await loadScript(ds.csEngine.replace("engine.js", "cart.js"));
+        if (await self.CoordinateStudioCart.add(cart, ds.afterAdd) === "drawer") void start();
       } catch (e) {
-        txt(AM, e?.message === "CART" ? "Approved. Tap again to add to cart." : errMsg(e));
+        const m = e?.message || "";
+        txt(AM, m.startsWith("CART") ? m.slice(5) || "Approved. Tap again to add to cart." : errMsg(e));
         approveBtn.disabled = false;
         approveBtn.textContent = cart ? "Retry Add to Cart" : CTA;
       }

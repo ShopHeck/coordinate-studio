@@ -27,6 +27,10 @@
   const availabilityStatus = document.querySelector("[data-availability-status]");
   const availabilityMessage = document.querySelector("[data-availability-message]");
   const toggleAvailabilityButton = document.querySelector("[data-toggle-availability]");
+  const feeStatus = document.querySelector("[data-fee-status]");
+  const feeMessage = document.querySelector("[data-fee-message]");
+  const chooseFeeButton = document.querySelector("[data-choose-fee]");
+  const clearFeeButton = document.querySelector("[data-clear-fee]");
   const productionCount = document.querySelector("[data-production-count]");
   const productionMessage = document.querySelector("[data-production-message]");
   const productionList = document.querySelector("[data-production-list]");
@@ -378,6 +382,56 @@
     } catch (caught) {
       if (availabilityMessage) availabilityMessage.textContent = friendlyError(caught instanceof Error ? caught.message : "");
       if (toggleAvailabilityButton) toggleAvailabilityButton.disabled = true;
+    }
+  }
+
+  const feeErrors = {
+    PERSONALIZATION_FEE_TAG_MISSING: "Tag that product cs-personalization-fee in Shopify, then choose it again. The checkout rule recognises fee lines by this tag.",
+    PERSONALIZATION_FEE_PRODUCT_NOT_ACTIVE: "That product is not active. Set it to Active and available on the Online Store, then choose it again.",
+    PERSONALIZATION_FEE_PRODUCT_REQUIRES_PERSONALIZATION: "A fee product cannot also be tagged cs-personalization-required. Remove that tag and try again.",
+    PERSONALIZATION_FEE_PRICE_INVALID: "Give the fee product a price above zero, then choose it again.",
+    PERSONALIZATION_FEE_VARIANT_NOT_FOUND: "Shopify could not find that product variant. Refresh and choose it again.",
+  };
+
+  function renderFee(data) {
+    if (!feeStatus || !feeMessage || !chooseFeeButton || !clearFeeButton) return;
+    const fee = data.fee;
+    feeStatus.textContent = fee
+      ? `${fee.productTitle}${fee.variantTitle && fee.variantTitle !== "Default Title" ? ` · ${fee.variantTitle}` : ""} · ${fee.priceAmount} ${fee.currency} per item`
+      : "No personalization fee";
+    feeStatus.classList.toggle("is-paused", !fee);
+    feeMessage.textContent = fee
+      ? "New approvals add this fee under each personalized item in the cart. The price always comes from Shopify; change it there. Paid orders missing the fee are flagged for review."
+      : "Personalized items currently sell at the product price only. Choose a fee product to charge for engraving.";
+    chooseFeeButton.textContent = fee ? "Change fee product" : "Choose fee product";
+    chooseFeeButton.disabled = !globalThis.shopify?.resourcePicker;
+    clearFeeButton.hidden = !fee;
+    clearFeeButton.disabled = false;
+  }
+
+  async function loadFee() {
+    if (!embeddedContext) return;
+    try {
+      const params = new URLSearchParams({ connectionId: embeddedContext.connection.id });
+      renderFee(await jsonRequest(`/api/v1/storefront/personalization-fee?${params}`));
+    } catch (caught) {
+      if (feeMessage) feeMessage.textContent = friendlyError(caught instanceof Error ? caught.message : "");
+    }
+  }
+
+  async function saveFee(externalVariantId) {
+    if (!embeddedContext || !feeMessage) return;
+    try {
+      renderFee(await jsonRequest("/api/v1/storefront/personalization-fee", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ connectionId: embeddedContext.connection.id, externalVariantId }),
+      }));
+    } catch (caught) {
+      const code = caught instanceof Error ? caught.message : "";
+      feeMessage.textContent = feeErrors[code] ?? friendlyError(code);
+      if (chooseFeeButton) chooseFeeButton.disabled = false;
+      if (clearFeeButton) clearFeeButton.disabled = false;
     }
   }
 
@@ -1892,6 +1946,7 @@
         loadStudio(),
         loadBilling(returnedFromPlanSelection),
         loadAvailability(),
+        loadFee(),
         loadProduction(),
       ]);
       workspaceInitialized = true;
@@ -1941,6 +1996,28 @@
       toggleAvailabilityButton.disabled = false;
       toggleAvailabilityButton.textContent = storefrontAvailability.enabled ? "Pause personalization" : "Resume personalization";
     }
+  });
+
+  chooseFeeButton?.addEventListener("click", async () => {
+    if (!globalThis.shopify?.resourcePicker) return;
+    chooseFeeButton.disabled = true;
+    try {
+      // App Bridge picker: Shopify returns the merchant's own product and variant ids.
+      const selection = await globalThis.shopify.resourcePicker({ type: "variant", action: "select", multiple: false });
+      const variantId = selection?.[0]?.id;
+      if (!variantId) {
+        chooseFeeButton.disabled = false;
+        return;
+      }
+      await saveFee(variantId);
+    } catch {
+      chooseFeeButton.disabled = false;
+    }
+  });
+
+  clearFeeButton?.addEventListener("click", () => {
+    clearFeeButton.disabled = true;
+    void saveFee(null);
   });
 
   void bootstrap();

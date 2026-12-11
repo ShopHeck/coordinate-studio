@@ -26,6 +26,13 @@ import {
   type StorefrontDesignInput,
 } from "@/lib/domain/storefront/design-session";
 import { SHOPIFY_STOREFRONT_PERSONALIZATION_FLAG } from "@/lib/domain/storefront/availability";
+import {
+  approvedPersonalizationFeeSchema,
+  DESIGN_LINE_PROPERTY,
+  FEE_LINE_PROPERTY,
+  FEE_REQUIRED_VALUE,
+} from "@/lib/domain/storefront/personalization-fee";
+import { readPersonalizationFee } from "@/lib/db/storefront-fee-repository";
 import { createGuestToken, hashGuestToken } from "@/lib/security/guest-token";
 
 type DatabaseClient = PrismaClient | Prisma.TransactionClient;
@@ -427,6 +434,13 @@ function cartEngravingDetail(personalization?: {
   return parts.length ? parts.join(" · ") : null;
 }
 
+function approvedFeeVariantId(snapshot: unknown) {
+  const fee = z.object({
+    storefrontBinding: z.object({ personalizationFee: approvedPersonalizationFeeSchema.optional() }).passthrough(),
+  }).passthrough().safeParse(snapshot);
+  return fee.success ? fee.data.storefrontBinding.personalizationFee?.externalVariantId ?? null : null;
+}
+
 function approvedResult(session: {
   designReference: string | null;
   designProjectId: string | null;
@@ -436,18 +450,19 @@ function approvedResult(session: {
   placeLabel?: string | null;
   templateName?: string | null;
   engravingText?: string | null;
-}) {
+}, feeVariantId?: string | null) {
   if (!session.designReference || !session.designProjectId) {
     throw new StorefrontDesignRepositoryError("STOREFRONT_SESSION_CONFLICT");
   }
   const properties: Record<string, string> = {
-    _coordinate_studio_design: session.designReference,
+    [DESIGN_LINE_PROPERTY]: session.designReference,
   };
+  if (feeVariantId) properties[FEE_LINE_PROPERTY] = FEE_REQUIRED_VALUE;
   if (details?.formattedCoordinates) properties.Coordinates = details.formattedCoordinates;
   if (details?.placeLabel) properties.Place = details.placeLabel;
   if (details?.templateName) properties.Layout = details.templateName;
   if (details?.engravingText) properties.Engraving = details.engravingText;
-  if (Object.keys(properties).length === 1) {
+  if (!Object.keys(properties).some((key) => !key.startsWith("_"))) {
     properties.Personalization = "Coordinate design approved";
   }
   return {
@@ -455,6 +470,7 @@ function approvedResult(session: {
     cart: {
       variantId: shopifyNumericIdFromGid(session.externalVariantId, "ProductVariant"),
       properties,
+      feeVariantId: feeVariantId ? shopifyNumericIdFromGid(feeVariantId, "ProductVariant") : null,
     },
   };
 }
@@ -483,6 +499,7 @@ export async function approveStorefrontDesign(input: {
             placeLabel: true,
             template: { select: { name: true } },
             canvasState: true,
+            approvedSnapshot: true,
           },
         })
         : null;
@@ -494,13 +511,14 @@ export async function approveStorefrontDesign(input: {
         placeLabel: existingProject?.placeLabel,
         templateName: existingProject?.template?.name,
         engravingText: cartEngravingDetail(existingCanvas?.personalization),
-      });
+      }, approvedFeeVariantId(existingProject?.approvedSnapshot));
     }
 
     const { personalization, template, normalizedLocation, document } = buildSessionDocument(ready, input.design);
     if (!document.fitsSafeArea) throw new StorefrontDesignRepositoryError("STOREFRONT_DESIGN_UNSAFE");
     const approvedAt = new Date();
     const projectId = crypto.randomUUID();
+    const fee = await readPersonalizationFee(transaction, ready.tenantId, ready.connectionId);
     const productPreview = {
       mediaAssetId: ready.preview.mediaAssetId,
       checksum: ready.preview.mediaChecksum,
@@ -522,6 +540,7 @@ export async function approveStorefrontDesign(input: {
         connectionId: ready.connectionId,
         externalProductId: ready.externalProductId,
         externalVariantId: ready.externalVariantId,
+        ...(fee ? { personalizationFee: { externalVariantId: fee.externalVariantId } } : {}),
       },
       productPreview,
       template: { id: template.id, slug: template.slug, version: template.version },
@@ -609,6 +628,6 @@ export async function approveStorefrontDesign(input: {
       placeLabel: normalizedLocation.placeLabel,
       templateName: template.name,
       engravingText: cartEngravingDetail(personalization),
-    });
+    }, fee?.externalVariantId);
   }));
 }

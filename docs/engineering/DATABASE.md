@@ -103,6 +103,13 @@ Sprint 8 requires no new migration. It activates the existing `EngravingArea`, `
 
 The hosted Sprint 8 smoke test verifies these calibration tables have RLS enabled, `anon`/`authenticated` data privileges revoked, both live merchant tenants have their starter kit, and no imported active product bypasses material/geometry/approved-media gates.
 
+## Personalization fee (December 11, 2026)
+
+- `StorefrontOrderIssueCode` gains `PERSONALIZATION_FEE_MISSING` (migration `20261211180000_personalization_fee_issue`). Unlike other codes it does not block production; it asks the operator to collect an unpaid fee.
+- Fee settings reuse `FeatureFlag` under key `shopify-personalization-fee` (tenant-scoped, unique per tenant). The `config` JSON is strict (`personalizationFeeConfigSchema`): schema version, bound `connectionId`, Shopify product/variant GIDs, titles, decimal price string, and currency as read from Shopify. A config bound to another connection reads as absent. Every set/clear writes an `AuditLog` row.
+- The approved snapshot's `storefrontBinding` may carry `personalizationFee.externalVariantId`; snapshots stay strict and immutable.
+- `npm run test:personalization-fee-db` exercises the fee repository and four order-ingest cases against a real database.
+
 ## Shopify Sprint 9 shopper sessions
 
 `StorefrontDesignSession` is a typed, server-only bridge between a signed Shopify storefront request and an immutable `DesignProject`.

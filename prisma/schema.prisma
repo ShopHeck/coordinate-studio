@@ -113,6 +113,7 @@ enum StorefrontOrderIssueCode {
   WRONG_SHOP
   DESIGN_BINDING_MISMATCH
   SNAPSHOT_INVALID
+  PERSONALIZATION_FEE_MISSING
 }
 
 enum ProductionJobStatus {

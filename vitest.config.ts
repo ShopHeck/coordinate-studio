@@ -8,7 +8,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["lib/**/*.test.ts", "infrastructure/**/*.test.ts"],
+    include: ["lib/**/*.test.ts", "infrastructure/**/*.test.ts", "extensions/**/*.test.ts", "scripts/**/*.test.ts"],
     coverage: {
       reporter: ["text", "html"],
     },

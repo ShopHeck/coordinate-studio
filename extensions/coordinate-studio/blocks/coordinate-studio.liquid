@@ -10,6 +10,7 @@
   data-variant-id="{{ current_variant.id }}"
   data-proxy-path="/apps/coordinate-studio"
   data-cs-engine="{{ 'coordinate-studio-engine.js' | asset_url }}"
+  data-after-add="{{ block.settings.after_add }}"
   aria-labelledby="{{ heading_id }}"
 >
   <header class="cs-personalizer__header">
@@ -174,33 +175,10 @@
 </section>
 
 {% schema %}
-{
-  "name": "Coordinate Studio",
-  "target": "section",
-  "enabled_on": {
-    "templates": ["product"]
-  },
-  "stylesheet": "coordinate-studio.css",
-  "javascript": "coordinate-studio.js",
-  "settings": [
-    {
-      "type": "text",
-      "id": "eyebrow",
-      "label": "Eyebrow",
-      "default": "Personal engraving"
-    },
-    {
-      "type": "text",
-      "id": "heading",
-      "label": "Heading",
-      "default": "Turn a place into a keepsake."
-    },
-    {
-      "type": "textarea",
-      "id": "description",
-      "label": "Description",
-      "default": "Choose a meaningful location, shape the engraving, and approve the exact product preview."
-    }
-  ]
-}
+{"name":"Coordinate Studio","target":"section","enabled_on":{"templates":["product"]},"stylesheet":"coordinate-studio.css","javascript":"coordinate-studio.js","settings":[
+{"type":"text","id":"eyebrow","label":"Eyebrow","default":"Personal engraving"},
+{"type":"text","id":"heading","label":"Heading","default":"Turn a place into a keepsake."},
+{"type":"textarea","id":"description","label":"Description","default":"Choose a meaningful location, shape the engraving, and approve the exact product preview."},
+{"type":"select","id":"after_add","label":"After add to cart","info":"Cart drawer works with Dawn-based themes; others open the cart page.","options":[{"value":"drawer","label":"Open cart drawer"},{"value":"cart","label":"Go to cart page"}],"default":"drawer"}
+]}
 {% endschema %}

@@ -151,6 +151,17 @@ The shopper request sequence is:
 
 Raw coordinates, address, personalization text, tenant IDs, price, SVG, and production state never enter analytics or Shopify cart properties. If the service is unavailable or a variant is unpublished, the block shows a contained fallback while the theme's ordinary product form remains functional.
 
+### Required personalization, fee, and cart handoff (December 11, 2026)
+
+No new access scopes. Everything below works with the existing `read_products` grant.
+
+- **Required personalization.** Merchants tag products `cs-personalization-required`. The Cart and Checkout Validation Function in `extensions/coordinate-studio-checkout-rules` (target `cart.validations.generate.run`) blocks any line of a tagged product without a well-formed `_coordinate_studio_design` reference, at cart and checkout. The function cannot see our database, so it checks shape only; order ingest remains the authority and still records `StorefrontOrderIssue` rows for unknown or invalid references.
+- **Activation.** The app does not hold `write_validations`, so it does not call `validationCreate`. The merchant turns the rule on under Settings → Checkout → Checkout rules. App Home lists the step. Unverified on a live store until the function is deployed with `shopify app deploy`.
+- **Personalization fee.** The merchant creates an ordinary Shopify product, prices it, tags it `cs-personalization-fee`, and chooses its variant in App Home (`/api/v1/storefront/personalization-fee`). The price lives only in Shopify. Approval freezes `storefrontBinding.personalizationFee.externalVariantId` into the immutable snapshot and returns `cart.feeVariantId`; the storefront adds the fee as a nested child line (`parent_id`) at the same quantity, so removing the item removes the fee.
+- **Fee enforcement.** Lines carrying `_coordinate_studio_fee: required` must have nested fee-tagged children covering their quantity at checkout (the function blocks otherwise). Order ingest is the backstop: a paid order whose fee lines fall short still goes to production (the shopper paid for the item), and each short line gets a `PERSONALIZATION_FEE_MISSING` issue in the review queue so the operator can collect the difference.
+- **Cart handoff.** The add-to-cart code is a separate lazy asset (`coordinate-studio-cart.js`) loaded only after approval. It honours the theme's quantity input (1–99) and, when the block setting "After add to cart" is "Open cart drawer", refreshes Dawn-family `cart-drawer`/`cart-notification` elements via the Section Rendering API. Other themes fall back to the cart page. It also dispatches a `cart:refresh` event for themes that listen.
+- **Deferred.** Editing a design from the cart is not implemented: the shopper removes the line and personalizes again.
+
 ### Sprint 10 paid-order production
 
 The same raw-body webhook route now accepts config-managed `orders/paid`. Shopify HMAC and permanent shop domain are verified before the shop resolves an active connection and tenant. The subscription requests only order/line identifiers, order label, currency/current totals, financial status, processing time, and `line_items`; the reducer immediately discards all unmodeled fields and never stores buyer identity or address data.

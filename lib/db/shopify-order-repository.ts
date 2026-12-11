@@ -20,6 +20,7 @@ import type {
   NormalizedShopifyOrderCancellation,
   NormalizedShopifyRefund,
 } from "@/lib/domain/storefront/shopify-order";
+import { personalizationFeeShortfalls } from "@/lib/domain/storefront/personalization-fee";
 
 export class ShopifyOrderRepositoryError extends Error {
   constructor(public readonly code:
@@ -154,6 +155,7 @@ export async function processShopifyPaidOrder(input: {
     }> = [];
     let issueCount = 0;
     let ignoredCount = 0;
+    const feeChecks: Array<{ line: NormalizedShopifyPaidLine; feeVariantId: string }> = [];
 
     for (const line of input.order.lines) {
       if (!line.hasDesignProperty) {
@@ -285,6 +287,8 @@ export async function processShopifyPaidOrder(input: {
           providerSnapshot: providerLineSnapshot(input.connection.shopDomain, input.order, line),
         },
       });
+      const feeVariantId = binding.personalizationFee?.externalVariantId;
+      if (feeVariantId) feeChecks.push({ line, feeVariantId });
       createdItems.push({
         id: item.id,
         quantity: item.quantity,
@@ -295,6 +299,29 @@ export async function processShopifyPaidOrder(input: {
           },
         },
       });
+    }
+
+    // Backstop for the checkout rule: production continues, but the merchant
+    // sees every paid design whose approved personalization fee was not paid.
+    const shortfalls = personalizationFeeShortfalls({
+      designLines: feeChecks.map(({ line, feeVariantId }) => ({
+        externalLineItemId: line.externalLineItemId,
+        quantity: line.quantity,
+        feeVariantId,
+      })),
+      orderLines: input.order.lines,
+    });
+    for (const { line } of feeChecks) {
+      if (!shortfalls.has(line.externalLineItemId)) continue;
+      await createIssue(transaction, {
+        tenantId: input.connection.tenantId,
+        orderId: order.id,
+        shopDomain: input.connection.shopDomain,
+        order: input.order,
+        line,
+        code: StorefrontOrderIssueCode.PERSONALIZATION_FEE_MISSING,
+      });
+      issueCount += 1;
     }
 
     const createdJobCount = await createProductionJobsForPaidOrder(transaction, {

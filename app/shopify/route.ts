@@ -112,6 +112,24 @@ function documentHtml({ clientId, configured, embeddedLaunch }: { clientId?: str
             </div>
           </section>
 
+          <section class="shopify-availability shopify-fee" aria-labelledby="shopify-fee-title">
+            <div>
+              <p class="eyebrow">Charge for personalization</p>
+              <h2 id="shopify-fee-title">Personalization fee and required designs</h2>
+              <p data-fee-message>Checking the personalization fee…</p>
+              <ol class="shopify-fee-steps">
+                <li>Fee: create a product such as “Engraving”, set its price, make it active on the Online Store, and tag it <code>cs-personalization-fee</code>. Then choose it here. Shoppers pay it once per personalized item.</li>
+                <li>Required designs: tag products that must not sell without an approved design <code>cs-personalization-required</code>.</li>
+                <li>Enforce both at checkout: in Shopify Admin open Settings › Checkout › Checkout rules, add “Coordinate Studio personalization rules”, and turn it on.</li>
+              </ol>
+            </div>
+            <div class="shopify-availability-action">
+              <span data-fee-status>Checking…</span>
+              <button class="shopify-button is-secondary" type="button" data-choose-fee disabled>Choose fee product</button>
+              <button class="shopify-button is-secondary" type="button" data-clear-fee hidden>Remove fee</button>
+            </div>
+          </section>
+
           <section class="shopify-onboarding" aria-labelledby="shopify-onboarding-title">
             <div>
               <p class="eyebrow">Launch path</p>
