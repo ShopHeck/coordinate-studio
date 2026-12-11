@@ -22,6 +22,7 @@ export class DesignTemplateRepositoryError extends Error {
     | "TEMPLATE_VERSION_CONFLICT"
     | "TEMPLATE_DEFINITION_INVALID"
     | "TEMPLATE_LAST_FOR_PRODUCT"
+    | "TEMPLATE_USED_BY_AREA"
     | "TEMPLATE_LIMIT_REACHED") {
     super(code);
   }
@@ -197,6 +198,12 @@ export function archiveDesignTemplate(input: {
     if (links.some((link) => link.product.templateProducts.length === 0)) {
       throw new DesignTemplateRepositoryError("TEMPLATE_LAST_FOR_PRODUCT");
     }
+    // An additional engraving area uses exactly one template; archiving it would hide
+    // that area from shoppers (or take the product offline if the area is required).
+    const areaUse = await transaction.engravingArea.count({
+      where: { designTemplateId: row.id, product: { tenantId: input.tenantId } },
+    });
+    if (areaUse > 0) throw new DesignTemplateRepositoryError("TEMPLATE_USED_BY_AREA");
     const archived = await transaction.designTemplate.updateMany({
       where: { ...activeWhere(input.tenantId), id: row.id, version: input.expectedVersion },
       data: { status: ProductStatus.ARCHIVED },

@@ -22,9 +22,22 @@ export const templateSlugs = [
   "compass-location",
   "heart-location",
   "location-and-short-message",
+  "names-and-date",
+  "short-message",
 ] as const;
 
 export type DesignTemplateSlug = (typeof templateSlugs)[number];
+
+/**
+ * Text-only layouts carry no coordinates. They are for additional engraving areas
+ * (the back of a pendant, the inside of a ring); the primary area always engraves
+ * the location.
+ */
+export const textOnlyTemplateSlugs: readonly DesignTemplateSlug[] = ["names-and-date", "short-message"];
+
+export function isTextOnlyLayout(layoutKey: DesignTemplateSlug) {
+  return textOnlyTemplateSlugs.includes(layoutKey);
+}
 
 /** Where each engraved line takes its content from. */
 export const templateLineSources = ["coordinates", "placeLabel", "primaryText", "dateText", "message"] as const;
@@ -191,6 +204,18 @@ export function layoutDesignDocument(input: {
     heightMm: area.heightMm - area.marginTopMm - area.marginBottomMm,
   };
   const spec = templateSpec(input);
+  if (spec.lines.length === 0) {
+    // A text-only area with every field left empty: nothing to lay out or engrave.
+    return {
+      schemaVersion: 2,
+      fontSet: DESIGN_FONT_SET,
+      engravingArea: area,
+      safeRect,
+      elements: [],
+      warnings: [...spec.warnings, { code: "MISSING_PERSONALIZATION", message: "Add text before approval." }],
+      fitsSafeArea: false,
+    };
+  }
   const metrics = lineMetricsEm(font);
   const lineCount = spec.lines.length;
 

@@ -46,6 +46,7 @@ export function storefrontCalibrationErrorResponse(error: unknown) {
         || error.code === "STOREFRONT_MEDIA_NOT_READY"
         || error.code === "STOREFRONT_MATERIAL_NOT_FOUND"
         || error.code === "STOREFRONT_TEMPLATE_NOT_FOUND"
+        || error.code === "STOREFRONT_TEMPLATE_INCOMPATIBLE"
         ? 422
         : 409;
     return Response.json(

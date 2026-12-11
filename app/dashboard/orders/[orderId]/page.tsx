@@ -86,6 +86,14 @@ export default async function DashboardOrderDetailPage({ params }: { params: Pro
                     <p>{snapshot.engravingArea.widthMm} × {snapshot.engravingArea.heightMm} mm</p>
                     <code>{snapshot.document.elements.length} allowlisted elements · safe</code>
                   </section>
+                  {snapshot.additionalAreas.map((extra) => (
+                    <section key={extra.name}>
+                      <FileCheck2 aria-hidden="true" />
+                      <h3>{extra.name}</h3>
+                      <p>{extra.widthMm} × {extra.heightMm} mm · same production file</p>
+                      <code>{extra.text}</code>
+                    </section>
+                  ))}
                 </div>
               ) : <p className="job-action-error">The immutable design snapshot failed validation. Production is blocked.</p>}
               <ProductionJobActions

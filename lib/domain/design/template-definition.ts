@@ -9,6 +9,7 @@ import {
   templateLineSources,
   templateSlugs,
   templateTextFields,
+  isTextOnlyLayout,
   type DesignTemplateSlug,
   type TemplateDefinition,
   type TemplateFieldRule,
@@ -49,8 +50,15 @@ export const templateDefinitionSchema = z.object({
   minTextHeightMm: textHeightSchema,
 }).strict().superRefine((definition, context) => {
   const sources = definition.lines.map((line) => line.source);
-  if (sources.filter((source) => source === "coordinates").length !== 1) {
-    context.addIssue({ code: "custom", path: ["lines"], message: "A template needs exactly one coordinates line." });
+  const coordinateLines = sources.filter((source) => source === "coordinates").length;
+  if (isTextOnlyLayout(definition.layoutKey) ? coordinateLines !== 0 : coordinateLines !== 1) {
+    context.addIssue({
+      code: "custom",
+      path: ["lines"],
+      message: isTextOnlyLayout(definition.layoutKey)
+        ? "A text-only template cannot engrave coordinates."
+        : "A template needs exactly one coordinates line.",
+    });
   }
   if (new Set(sources).size !== sources.length) {
     context.addIssue({ code: "custom", path: ["lines"], message: "Each line source can appear once." });
@@ -93,6 +101,8 @@ const builtinLines: Record<DesignTemplateSlug, Pick<TemplateDefinition, "icon" |
     icon: null,
     lines: [{ source: "placeLabel", weight: 0.82 }, { source: "message", weight: 1 }, { source: "coordinates", weight: 0.67 }],
   },
+  "names-and-date": { icon: null, lines: [{ source: "primaryText", weight: 1 }, { source: "dateText", weight: 0.7 }] },
+  "short-message": { icon: null, lines: [{ source: "message", weight: 1 }] },
 };
 
 export const templateLayoutNames: Record<DesignTemplateSlug, string> = {
@@ -102,6 +112,8 @@ export const templateLayoutNames: Record<DesignTemplateSlug, string> = {
   "compass-location": "Compass mark beside coordinates",
   "heart-location": "Heart mark, place name, coordinates",
   "location-and-short-message": "Place name, message, coordinates",
+  "names-and-date": "Names and date (text only, for extra areas)",
+  "short-message": "Short message (text only, for extra areas)",
 };
 
 /** The built-in definition for one of the six base layouts, with the original limits. */
@@ -140,6 +152,11 @@ export function resolveTemplateDefinition(canvasDefinition: unknown): TemplateDe
     return builtinTemplateDefinition(legacy.data.layoutKey);
   }
   return null;
+}
+
+/** True when the template engraves the location; only these fit the primary area. */
+export function templateEngravesLocation(definition: TemplateDefinition) {
+  return definition.lines.some((line) => line.source === "coordinates");
 }
 
 /** The text field a template collects, in line order. */

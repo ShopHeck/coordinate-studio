@@ -38,4 +38,14 @@ export const storefrontStarterTemplates = [
     name: "Location and Short Message",
     description: "A place name with a short personal message.",
   },
+  {
+    slug: "names-and-date",
+    name: "Names and Date",
+    description: "Text only, for a second engraving area such as the back.",
+  },
+  {
+    slug: "short-message",
+    name: "Short Message",
+    description: "Text only, for a second engraving area such as the back.",
+  },
 ] as const;

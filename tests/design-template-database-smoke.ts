@@ -46,7 +46,7 @@ try {
   // 1. Starters are seeded once, as stored definitions.
   await ensureShopifyCalibrationDefaults(tenant.id);
   const seeded = await listDesignTemplates(tenant.id);
-  assert.equal(seeded.length, 6);
+  assert.equal(seeded.length, 8);
   const names = seeded.find((template) => template.definition.layoutKey === "coordinates-with-names");
   const minimal = seeded.find((template) => template.definition.layoutKey === "minimal-coordinates");
   assert.ok(names && minimal);
@@ -103,7 +103,7 @@ try {
   // 3. Re-seeding after an edit does not recreate the starter.
   await ensureShopifyCalibrationDefaults(tenant.id);
   assert.equal(await prisma.designTemplate.count({ where: { tenantId: tenant.id, slug: "coordinates-with-names" } }), 1);
-  assert.equal((await listDesignTemplates(tenant.id)).length, 6);
+  assert.equal((await listDesignTemplates(tenant.id)).length, 8);
 
   // 4. Custom templates start from a built-in layout under a generated slug.
   const custom = await createDesignTemplate({
@@ -117,7 +117,7 @@ try {
   assert.deepEqual(Object.keys(custom.definition.fields), ["dateText"]);
   const customRow = await prisma.designTemplate.findUniqueOrThrow({ where: { id: custom.id } });
   assert.match(customRow.slug, /^custom-[a-f0-9]{12}$/);
-  assert.equal((await listDesignTemplates(tenant.id)).length, 7);
+  assert.equal((await listDesignTemplates(tenant.id)).length, 9);
   assert.equal((await listDesignTemplates(other.id)).length, 0);
 
   // 5. Archive guard: a product's only template cannot be archived; others can.
@@ -146,7 +146,7 @@ try {
     (await prisma.templateProduct.findMany({ where: { productId: pairProduct.id } })).map((link) => link.templateId),
     [names.id],
   );
-  assert.equal((await listDesignTemplates(tenant.id)).length, 6);
+  assert.equal((await listDesignTemplates(tenant.id)).length, 8);
   // Now names is the pair product's only template, so it is guarded too.
   await rejects(archiveDesignTemplate({
     tenantId: tenant.id, actorUserId: user.id, templateId: names.id, expectedVersion: 2,

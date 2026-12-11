@@ -158,6 +158,9 @@
     if (code === "STOREFRONT_CALIBRATION_INCOMPLETE") {
       return "Choose a material, physical engraving area, template, and bounded preview before approval.";
     }
+    if (code === "STOREFRONT_TEMPLATE_INCOMPATIBLE") {
+      return "Allowed templates must engrave the location, and additional areas need a text-only template.";
+    }
     if (code === "STOREFRONT_PUBLICATION_NOT_READY") {
       return "Every active variant must pass the readiness checks before publication.";
     }
@@ -445,6 +448,7 @@
   const templateErrors = {
     TEMPLATE_VERSION_CONFLICT: "This template changed in another window. The latest version is shown; make your change again.",
     TEMPLATE_LAST_FOR_PRODUCT: "This is the only template on at least one product. Give those products another template under Product setup first.",
+    TEMPLATE_USED_BY_AREA: "An additional engraving area uses this template. Pick another template for that area under Product setup first.",
     TEMPLATE_LIMIT_REACHED: "You have reached the template limit. Archive a template you no longer use.",
     TEMPLATE_NOT_FOUND: "That template is no longer available. The list has been refreshed.",
     INVALID_DESIGN_TEMPLATE: "Some values are out of range. Check the limits, fonts, and default font, then save again.",
@@ -730,6 +734,8 @@
     }
     updateSelectionCount();
   }
+
+  const MAX_ADDITIONAL_AREAS = 3;
 
   const CALIBRATION_PRESETS = [
     { label: "Bar necklace (38×6mm)", widthMm: 38, heightMm: 6, margin: 0.8, w: 56, h: 12 },
@@ -1228,7 +1234,7 @@
 
     const templates = element("fieldset", "shopify-template-fields");
     templates.append(element("legend", "", "Allowed templates"));
-    for (const template of workspace.templates) {
+    for (const template of workspace.templates.filter((item) => !item.textOnly)) {
       const label = element("label");
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
@@ -1239,6 +1245,89 @@
       templates.append(label);
     }
     form.append(templates);
+
+    // Additional engraving areas: the back of a pendant, the inside of a ring. Each is
+    // text only, with its own text-only template; the server re-validates everything.
+    const textOnlyTemplates = workspace.templates.filter((item) => item.textOnly);
+    const extraAreas = element("fieldset", "shopify-area-fields");
+    extraAreas.append(element("legend", "", "Additional engraving areas"));
+    const extraList = element("div", "shopify-area-list");
+    const addAreaButton = element("button", "shopify-button is-secondary", "Add engraving area");
+    addAreaButton.type = "button";
+    const extraHint = element("p", "shopify-area-hint", textOnlyTemplates.length
+      ? "Shoppers fill these in after the main design, e.g. names on the back. They export in the same production file."
+      : "Create a text-only template (Names and date, or Short message) under Templates to add extra areas.");
+    extraAreas.append(extraHint, extraList, addAreaButton);
+    form.append(extraAreas);
+
+    function syncAreaControls() {
+      const count = extraList.children.length;
+      addAreaButton.disabled = !textOnlyTemplates.length || count >= MAX_ADDITIONAL_AREAS;
+      [...extraList.children].forEach((row, index) => {
+        row.querySelector("h4").textContent = `Area ${index + 2}`;
+      });
+    }
+
+    function addAreaRow(extra) {
+      const row = element("div", "shopify-area-row");
+      const head = element("div", "shopify-area-row-head");
+      const removeButton = element("button", "shopify-button is-secondary", "Remove");
+      removeButton.type = "button";
+      removeButton.addEventListener("click", () => {
+        row.remove();
+        syncAreaControls();
+      });
+      head.append(element("h4", "", "Area"), removeButton);
+      const name = inputControl("areaName", { type: "text", maxlength: 80, required: true, value: extra?.name || "Back" });
+      const number = (field, value, min) => inputControl(field, { type: "number", min, max: 1000, step: 0.1, required: true, value });
+      const template = document.createElement("select");
+      template.name = "areaTemplateId";
+      for (const item of textOnlyTemplates) {
+        const option = element("option", "", item.name);
+        option.value = item.id;
+        option.selected = item.id === extra?.templateId;
+        template.append(option);
+      }
+      const required = inputControl("areaRequired", { type: "checkbox", checked: Boolean(extra?.required) });
+      const requiredLabel = element("label", "shopify-area-required");
+      requiredLabel.append(required, element("span", "", "Shoppers must fill this in"));
+      row.append(
+        head,
+        labelled("Name shown to shoppers", name),
+        labelled("Text-only template", template),
+        labelled("Width (mm)", number("areaWidthMm", extra?.widthMm ?? area.widthMm, 0.1)),
+        labelled("Height (mm)", number("areaHeightMm", extra?.heightMm ?? area.heightMm, 0.1)),
+        labelled("Safe margin, all sides (mm)", number("areaMarginMm", extra?.marginTopMm ?? 1, 0)),
+        requiredLabel,
+      );
+      extraList.append(row);
+      syncAreaControls();
+    }
+
+    addAreaButton.addEventListener("click", () => {
+      addAreaRow(null);
+      extraList.lastElementChild?.querySelector("input")?.focus();
+    });
+    for (const extra of variant.additionalAreas || []) addAreaRow(extra);
+    syncAreaControls();
+
+    function collectAdditionalAreas() {
+      return [...extraList.children].map((row) => {
+        const value = (field) => row.querySelector(`[name="${field}"]`);
+        const margin = Number(value("areaMarginMm").value);
+        return {
+          name: value("areaName").value.trim(),
+          templateId: value("areaTemplateId").value,
+          required: value("areaRequired").checked,
+          widthMm: Number(value("areaWidthMm").value),
+          heightMm: Number(value("areaHeightMm").value),
+          marginTopMm: margin,
+          marginRightMm: margin,
+          marginBottomMm: margin,
+          marginLeftMm: margin,
+        };
+      });
+    }
 
     const noteLabel = element("label", "shopify-field shopify-notes");
     noteLabel.append(element("span", "", "Calibration notes"));
@@ -1412,6 +1501,7 @@
           marginBottomMm: Number(values.get("marginBottomMm")),
           marginLeftMm: Number(values.get("marginLeftMm")),
         },
+        additionalAreas: collectAdditionalAreas(),
         transform: {
           schemaVersion: 1,
           imageFit: "contain",
@@ -1901,6 +1991,20 @@
     const snapshot = job.item.snapshot;
     const proof = renderSnapshotProof(snapshot);
     if (proof) card.append(proof);
+    if (snapshot?.additionalAreas?.length) {
+      // Extra areas are extra groups in the same production SVG, after the primary area.
+      const extras = element("ul", "shopify-production-areas");
+      extras.setAttribute("aria-label", "Additional engraving areas");
+      for (const extra of snapshot.additionalAreas) {
+        const item = element("li");
+        item.append(
+          element("strong", "", extra.name),
+          element("span", "", ` ${extra.widthMm} × ${extra.heightMm} mm · ${extra.text}`),
+        );
+        extras.append(item);
+      }
+      card.append(extras);
+    }
     const summary = element("div", "shopify-production-grid");
     const product = element("article");
     product.append(

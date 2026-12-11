@@ -71,6 +71,7 @@ export function shopifyStorefrontErrorResponse(error: unknown) {
       : error.code === "STOREFRONT_SESSION_EXPIRED"
       ? 410
       : error.code === "STOREFRONT_DESIGN_UNSAFE"
+        || error.code === "STOREFRONT_AREA_REQUIRED"
         || error.code === "STOREFRONT_TEMPLATE_UNAVAILABLE"
         || error.code === "STOREFRONT_RENDER_UNAVAILABLE"
         ? 422

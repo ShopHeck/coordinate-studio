@@ -104,6 +104,16 @@ Sprint 8 requires no new migration. It activates the existing `EngravingArea`, `
 
 The hosted Sprint 8 smoke test verifies these calibration tables have RLS enabled, `anon`/`authenticated` data privileges revoked, both live merchant tenants have their starter kit, and no imported active product bypasses material/geometry/approved-media gates.
 
+## Additional engraving areas (December 11, 2026)
+
+Migration `20261211200000_additional_engraving_areas` adds three columns to `EngravingArea`:
+
+- `position` (integer, default 0, CHECK 0–3). Position 0 is the main area; 1–3 are extra areas. Every primary-area query filters `position = 0`.
+- `designTemplateId` (nullable UUID, FK to `DesignTemplate`, `ON DELETE SET NULL`). Extra areas name their own text-only template.
+- `required` (boolean, default false).
+
+A CHECK constraint keeps the main area plain: position 0 rows have no template and are never `required`. The single `productVariantId` index is replaced by `(productVariantId, position)` plus a `designTemplateId` index. Calibration upserts extra areas by position, keeping their ids, and deletes positions the merchant removed. Existing rows default to position 0, so nothing needs backfilling. Approved snapshots copy each area's geometry and template, so later calibration edits never change an order.
+
 ## Personalization fee (December 11, 2026)
 
 - `StorefrontOrderIssueCode` gains `PERSONALIZATION_FEE_MISSING` (migration `20261211180000_personalization_fee_issue`). Unlike other codes it does not block production; it asks the operator to collect an unpaid fee.

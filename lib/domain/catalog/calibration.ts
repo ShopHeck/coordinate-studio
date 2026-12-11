@@ -4,7 +4,7 @@ import { catalogRenderTransformSchema } from "@/lib/domain/catalog/render-profil
 
 const millimeters = z.number().finite().min(0).max(1_000);
 
-export const storefrontEngravingAreaSchema = z.object({
+const engravingAreaShape = {
   name: z.string().trim().min(1).max(80).default("Primary"),
   widthMm: z.number().finite().positive().max(1_000),
   heightMm: z.number().finite().positive().max(1_000),
@@ -12,7 +12,18 @@ export const storefrontEngravingAreaSchema = z.object({
   marginRightMm: millimeters,
   marginBottomMm: millimeters,
   marginLeftMm: millimeters,
-}).strict().superRefine((area, context) => {
+};
+
+type AreaGeometry = {
+  widthMm: number;
+  heightMm: number;
+  marginTopMm: number;
+  marginRightMm: number;
+  marginBottomMm: number;
+  marginLeftMm: number;
+};
+
+function checkMargins(area: AreaGeometry, context: z.RefinementCtx) {
   if (area.marginLeftMm + area.marginRightMm >= area.widthMm) {
     context.addIssue({
       code: "custom",
@@ -27,11 +38,27 @@ export const storefrontEngravingAreaSchema = z.object({
       message: "Vertical safe margins must leave a usable engraving height.",
     });
   }
-});
+}
+
+export const storefrontEngravingAreaSchema = z.object(engravingAreaShape).strict().superRefine(checkMargins);
 
 export const storefrontEngravingAreaRecordSchema = storefrontEngravingAreaSchema.extend({
   id: z.string().uuid(),
 }).strict();
+
+/** Most products have one or two engraving sides; three extra areas covers ring inside/outside plus a clasp. */
+export const MAX_ADDITIONAL_ENGRAVING_AREAS = 3;
+
+/**
+ * An extra engraving area on the same variant, such as the back of a pendant. It
+ * engraves text only, with one text-only template the merchant picks.
+ */
+export const storefrontAdditionalAreaSchema = z.object({
+  ...engravingAreaShape,
+  name: z.string().trim().min(1).max(80).regex(/^[^<>]*$/, "Names cannot contain angle brackets."),
+  templateId: z.string().uuid(),
+  required: z.boolean().default(false),
+}).strict().superRefine(checkMargins);
 
 export const storefrontCalibrationSchema = z.object({
   profileId: z.string().uuid(),
@@ -41,6 +68,11 @@ export const storefrontCalibrationSchema = z.object({
   templateIds: z.array(z.string().uuid()).min(1).max(40)
     .refine((ids) => new Set(ids).size === ids.length, "Duplicate templates are not allowed."),
   engravingArea: storefrontEngravingAreaSchema,
+  additionalAreas: z.array(storefrontAdditionalAreaSchema).max(MAX_ADDITIONAL_ENGRAVING_AREAS).default([])
+    .refine(
+      (areas) => new Set(areas.map((area) => area.name.toLowerCase())).size === areas.length,
+      "Each engraving area needs its own name.",
+    ),
   transform: catalogRenderTransformSchema,
   calibrationNotes: z.string().trim().max(500).nullable().default(null),
 }).strict();

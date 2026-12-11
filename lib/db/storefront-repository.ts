@@ -14,9 +14,11 @@ import {
 import { withPrisma, withPrismaRead } from "@/lib/db/client";
 import {
   evaluateProductPublicationReadiness,
+  MAX_ADDITIONAL_ENGRAVING_AREAS,
   storefrontEngravingAreaRecordSchema,
   type StorefrontCalibrationInput,
 } from "@/lib/domain/catalog/calibration";
+import { resolveTemplateDefinition, templateEngravesLocation } from "@/lib/domain/design/template-definition";
 import { catalogRenderTransformSchema } from "@/lib/domain/catalog/render-profile";
 import { moneyToMinorUnits, shopifyNumericId, type NormalizedStorefrontProduct } from "@/lib/domain/storefront/product";
 
@@ -32,6 +34,7 @@ export class StorefrontCalibrationRepositoryError extends Error {
       | "STOREFRONT_MEDIA_NOT_READY"
       | "STOREFRONT_MATERIAL_NOT_FOUND"
       | "STOREFRONT_TEMPLATE_NOT_FOUND"
+      | "STOREFRONT_TEMPLATE_INCOMPATIBLE"
       | "STOREFRONT_CALIBRATION_INCOMPLETE"
       | "SHOPIFY_PLAN_LIMIT_REACHED"
       | "STOREFRONT_PUBLICATION_NOT_READY",
@@ -565,7 +568,7 @@ export function getStorefrontCalibrationWorkspace(tenantId: string) {
         templates: {
           where: { status: ProductStatus.ACTIVE, deletedAt: null },
           orderBy: [{ name: "asc" }, { version: "desc" }],
-          select: { id: true, name: true, slug: true, version: true },
+          select: { id: true, name: true, slug: true, version: true, canvasDefinition: true },
         },
       },
     });
@@ -616,11 +619,14 @@ export function getStorefrontCalibrationWorkspace(tenantId: string) {
                 size: true,
                 materialId: true,
                 engravingAreas: {
-                  orderBy: { createdAt: "asc" },
-                  take: 1,
+                  orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+                  take: 1 + MAX_ADDITIONAL_ENGRAVING_AREAS,
                   select: {
                     id: true,
                     name: true,
+                    position: true,
+                    designTemplateId: true,
+                    required: true,
                     widthMm: true,
                     heightMm: true,
                     marginTopMm: true,
@@ -658,7 +664,11 @@ export function getStorefrontCalibrationWorkspace(tenantId: string) {
 
     return {
       materials: tenant.materials,
-      templates: tenant.templates,
+      templates: tenant.templates.flatMap(({ canvasDefinition, ...template }) => {
+        const definition = resolveTemplateDefinition(canvasDefinition);
+        // textOnly templates are offered for additional areas, the rest for the primary area.
+        return definition ? [{ ...template, textOnly: !templateEngravesLocation(definition) }] : [];
+      }),
       products: links.map((link) => {
         const activeTemplateIds = link.product.templateProducts.map(({ templateId }) => templateId);
         const variants = link.product.variants.map((variant) => {
@@ -667,7 +677,7 @@ export function getStorefrontCalibrationWorkspace(tenantId: string) {
             (profile) => profile.status === ProductRenderProfileStatus.APPROVED
               && renderProfileReady(profile),
           );
-          const area = serializeEngravingArea(variant.engravingAreas[0]);
+          const area = serializeEngravingArea(variant.engravingAreas.find((item) => item.position === 0));
           return {
             id: variant.id,
             name: variant.name,
@@ -676,6 +686,13 @@ export function getStorefrontCalibrationWorkspace(tenantId: string) {
             size: variant.size,
             materialId: variant.materialId,
             engravingArea: area,
+            additionalAreas: variant.engravingAreas
+              .filter((item) => item.position > 0 && item.designTemplateId)
+              .map((item) => ({
+                ...serializeEngravingArea(item)!,
+                templateId: item.designTemplateId!,
+                required: item.required,
+              })),
             mediaAssets: link.product.storefrontMediaAssets
               .filter((asset) => !asset.productVariantId || asset.productVariantId === variant.id)
               .map((asset) => ({
@@ -757,7 +774,8 @@ export function saveStorefrontVariantCalibration(input: {
         });
         if (!variant) throw new StorefrontCalibrationRepositoryError("STOREFRONT_CALIBRATION_NOT_FOUND");
 
-        const [material, templates, media, baseProfile] = await Promise.all([
+        const additionalTemplateIds = [...new Set(input.calibration.additionalAreas.map((area) => area.templateId))];
+        const [material, templates, additionalTemplates, media, baseProfile] = await Promise.all([
           transaction.material.findFirst({
             where: { id: input.calibration.materialId, tenantId: input.tenantId, isActive: true },
             select: { id: true },
@@ -769,8 +787,19 @@ export function saveStorefrontVariantCalibration(input: {
               status: ProductStatus.ACTIVE,
               deletedAt: null,
             },
-            select: { id: true },
+            select: { id: true, canvasDefinition: true },
           }),
+          additionalTemplateIds.length
+            ? transaction.designTemplate.findMany({
+              where: {
+                id: { in: additionalTemplateIds },
+                tenantId: input.tenantId,
+                status: ProductStatus.ACTIVE,
+                deletedAt: null,
+              },
+              select: { id: true, canvasDefinition: true },
+            })
+            : Promise.resolve([]),
           transaction.storefrontMediaAsset.findFirst({
             where: {
               id: input.calibration.storefrontMediaAssetId,
@@ -795,19 +824,34 @@ export function saveStorefrontVariantCalibration(input: {
         ]);
 
         if (!material) throw new StorefrontCalibrationRepositoryError("STOREFRONT_MATERIAL_NOT_FOUND");
-        if (templates.length !== input.calibration.templateIds.length) {
+        if (
+          templates.length !== input.calibration.templateIds.length
+          || additionalTemplates.length !== additionalTemplateIds.length
+        ) {
           throw new StorefrontCalibrationRepositoryError("STOREFRONT_TEMPLATE_NOT_FOUND");
+        }
+        // The primary area engraves the location; additional areas engrave text only.
+        const engravesLocation = (template: { canvasDefinition: Prisma.JsonValue }) => {
+          const definition = resolveTemplateDefinition(template.canvasDefinition);
+          return definition ? templateEngravesLocation(definition) : null;
+        };
+        if (
+          templates.some((template) => engravesLocation(template) !== true)
+          || additionalTemplates.some((template) => engravesLocation(template) !== false)
+        ) {
+          throw new StorefrontCalibrationRepositoryError("STOREFRONT_TEMPLATE_INCOMPATIBLE");
         }
         if (!media) throw new StorefrontCalibrationRepositoryError("STOREFRONT_MEDIA_NOT_READY");
         if (!baseProfile || baseProfile.updatedAt.toISOString() !== input.calibration.expectedUpdatedAt) {
           throw new StorefrontCalibrationRepositoryError("STOREFRONT_CALIBRATION_CONFLICT");
         }
 
-        const existingArea = await transaction.engravingArea.findFirst({
+        const existingAreas = await transaction.engravingArea.findMany({
           where: { productId: variant.productId, productVariantId: variant.id },
-          orderBy: { createdAt: "asc" },
-          select: { id: true },
+          orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+          select: { id: true, position: true },
         });
+        const existingArea = existingAreas.find((area) => area.position === 0);
         const areaData = {
           name: input.calibration.engravingArea.name,
           widthMm: input.calibration.engravingArea.widthMm,
@@ -832,6 +876,38 @@ export function saveStorefrontVariantCalibration(input: {
               productVariantId: variant.id,
             },
           });
+        }
+        // Additional areas keep their ids by position, so a re-save edits rather than
+        // replaces them. Approved orders carry their own copy of each area.
+        const extras = existingAreas.filter((area) => area.position > 0);
+        for (const [index, extra] of input.calibration.additionalAreas.entries()) {
+          const position = index + 1;
+          const data = {
+            name: extra.name,
+            widthMm: extra.widthMm,
+            heightMm: extra.heightMm,
+            marginTopMm: extra.marginTopMm,
+            marginRightMm: extra.marginRightMm,
+            marginBottomMm: extra.marginBottomMm,
+            marginLeftMm: extra.marginLeftMm,
+            origin: "CENTER",
+            shape: { schemaVersion: 1, type: "rect" },
+            position,
+            designTemplateId: extra.templateId,
+            required: extra.required,
+          } satisfies Prisma.EngravingAreaUncheckedUpdateInput;
+          const current = extras.find((area) => area.position === position);
+          if (current) {
+            await transaction.engravingArea.update({ where: { id: current.id }, data });
+          } else {
+            await transaction.engravingArea.create({
+              data: { ...data, productId: variant.productId, productVariantId: variant.id },
+            });
+          }
+        }
+        const stale = extras.filter((area) => area.position > input.calibration.additionalAreas.length);
+        if (stale.length) {
+          await transaction.engravingArea.deleteMany({ where: { id: { in: stale.map((area) => area.id) } } });
         }
 
         await transaction.productVariant.update({
@@ -947,7 +1023,7 @@ export function approveStorefrontRenderProfile(input: {
       include: {
         productVariant: {
           include: {
-            engravingAreas: { orderBy: { createdAt: "asc" }, take: 1 },
+            engravingAreas: { where: { position: 0 }, orderBy: { createdAt: "asc" }, take: 1 },
           },
         },
         product: {
@@ -1042,12 +1118,12 @@ async function loadProductPublicationReadiness(
         where: { template: { status: ProductStatus.ACTIVE, deletedAt: null } },
         select: { templateId: true },
       },
-      engravingAreas: { where: { productVariantId: null }, orderBy: { createdAt: "asc" }, take: 1 },
+      engravingAreas: { where: { productVariantId: null, position: 0 }, orderBy: { createdAt: "asc" }, take: 1 },
       variants: {
         where: { isActive: true },
         orderBy: { createdAt: "asc" },
         include: {
-          engravingAreas: { orderBy: { createdAt: "asc" }, take: 1 },
+          engravingAreas: { where: { position: 0 }, orderBy: { createdAt: "asc" }, take: 1 },
           renderProfiles: {
             where: { status: ProductRenderProfileStatus.APPROVED },
             orderBy: { version: "desc" },

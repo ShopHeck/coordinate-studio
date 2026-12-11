@@ -72,9 +72,18 @@ assert.match(cartAsset, /cart\/add\.js/);
 assert.doesNotMatch(cartAsset, /XMLHttpRequest|eval\(|new Function|document\.write|localStorage|sessionStorage|https?:\/\//);
 assert.doesNotMatch(cartAsset, /[^\x00-\x7f]/, "THEME_CART_MUST_BE_ASCII");
 assert.doesNotMatch(contents.javascript, /cart\/add\.js/, "THEME_CONTROLLER_MUST_LOAD_CART_LAZILY");
+// Additional engraving areas: loaded only for products with extra areas. Pure UI over
+// the already-loaded engine, so it may make no network requests at all.
+const areasAsset = await readFile(new URL("coordinate-studio-areas.js", assetsUrl), "utf8");
+assert.ok(Buffer.byteLength(areasAsset) <= 4_000, "THEME_AREAS_BUDGET_EXCEEDED");
+assert.doesNotMatch(areasAsset, /fetch\(|XMLHttpRequest|eval\(|new Function|document\.write|localStorage|sessionStorage|innerHTML|https?:\/\//);
+assert.doesNotMatch(areasAsset, /[^\x00-\x7f]/, "THEME_AREAS_MUST_BE_ASCII");
+assert.doesNotMatch(contents.javascript, /cs-personalizer__area-preview/, "THEME_CONTROLLER_MUST_LOAD_AREAS_LAZILY");
+assert.match(contents.javascript, /areas\.js/, "THEME_CONTROLLER_LOADS_AREAS_ON_DEMAND");
 const lazyGzip = {
   engine: gzipSync(engine, { level: 9 }).byteLength,
   cart: gzipSync(cartAsset, { level: 9 }).byteLength,
+  areas: gzipSync(areasAsset, { level: 9 }).byteLength,
 };
 for (const family of ["serif", "sans", "condensed"]) {
   const font = await readFile(new URL(`coordinate-studio-font-${family}.js`, assetsUrl), "utf8");

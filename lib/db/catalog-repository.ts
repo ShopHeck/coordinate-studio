@@ -76,14 +76,14 @@ export async function getPublicCatalog(): Promise<PublicCatalog> {
           currency: true,
           estimatedSetupSec: true,
           estimatedEngravingSec: true,
-          engravingAreas: true,
+          engravingAreas: { where: { position: 0 }, orderBy: { createdAt: "asc" } },
           storefrontLinks: { where: { status: "ACTIVE" }, take: 1, select: { id: true } },
           variants: {
             where: { isActive: true },
             orderBy: { createdAt: "asc" },
             include: {
               material: true,
-              engravingAreas: true,
+              engravingAreas: { where: { position: 0 }, orderBy: { createdAt: "asc" } },
               renderProfiles: {
                 where: { status: "APPROVED", storefrontMediaAsset: { status: "READY" } },
                 orderBy: { version: "desc" },

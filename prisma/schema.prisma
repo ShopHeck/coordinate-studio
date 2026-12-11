@@ -727,13 +727,21 @@ model EngravingArea {
   marginLeftMm     Decimal         @db.Decimal(8, 3)
   origin           String          @default("CENTER")
   shape            Json?
+  /// 0 is the primary area (engraves the location); 1-3 are additional text-only areas.
+  position         Int             @default(0)
+  /// Text-only template for an additional area. Null for the primary area.
+  designTemplateId String?         @db.Uuid
+  /// Whether shoppers must personalize this additional area before approval.
+  required         Boolean         @default(false)
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
   product          Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
   productVariant   ProductVariant? @relation(fields: [productVariantId], references: [id], onDelete: SetNull)
+  designTemplate   DesignTemplate? @relation(fields: [designTemplateId], references: [id], onDelete: SetNull)
 
   @@index([productId])
-  @@index([productVariantId])
+  @@index([productVariantId, position])
+  @@index([designTemplateId])
 }
 
 model DesignTemplate {
@@ -754,6 +762,7 @@ model DesignTemplate {
   createdBy        User?             @relation("TemplateCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
   templateProducts TemplateProduct[]
   designProjects   DesignProject[]
+  engravingAreas   EngravingArea[]
 
   @@unique([tenantId, slug, version])
   @@index([tenantId, status, deletedAt])

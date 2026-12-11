@@ -5,7 +5,12 @@ import { z } from "zod";
 import { renderDesignSvg } from "@/lib/domain/design/render-svg";
 import type { DesignDocument } from "@/lib/domain/design/layout";
 import { approvedDesignSnapshotSchema } from "@/lib/domain/production/snapshot";
-import { generateProductionSvg } from "@/lib/domain/production/svg";
+import {
+  generateProductionSvg,
+  multiAreaSvg,
+  PRODUCTION_AREA_GAP_MM,
+  snapshotEngravingAreas,
+} from "@/lib/domain/production/svg";
 import { designFont } from "@/lib/domain/typography/fonts";
 
 export const designReferencePattern = /^csd_[A-Za-z0-9_-]{32,72}$/;
@@ -76,12 +81,21 @@ function n(value: number) {
  */
 export function generateCustomerProofSvg(snapshotInput: unknown, title: string) {
   const snapshot = approvedDesignSnapshotSchema.parse(snapshotInput);
-  const { widthMm, heightMm } = snapshot.engravingArea;
+  const areas = snapshotEngravingAreas(snapshot);
+  let { widthMm, heightMm } = snapshot.engravingArea;
+  if (areas.length > 1) {
+    // Front and back side by side, in the order the shopper personalized them.
+    widthMm = areas.reduce((sum, area) => sum + area.document.engravingArea.widthMm, 0)
+      + PRODUCTION_AREA_GAP_MM * (areas.length - 1);
+    heightMm = Math.max(...areas.map((area) => area.document.engravingArea.heightMm));
+  }
   const margin = Math.max(widthMm, heightMm) * 0.06;
   const outerWidth = widthMm + margin * 2;
   const outerHeight = heightMm + margin * 2;
   let inner: string;
-  if (snapshot.document.schemaVersion === 2) {
+  if (areas.length > 1) {
+    inner = multiAreaSvg(areas, title, { color: proofInk, physical: false });
+  } else if (snapshot.document.schemaVersion === 2) {
     const fontSet = snapshot.document.fontSet;
     inner = renderDesignSvg(snapshot.document as DesignDocument, (family) => designFont(family, fontSet), {
       color: proofInk,
