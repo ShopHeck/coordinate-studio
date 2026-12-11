@@ -1,0 +1,20 @@
+api_version = "2026-07"
+
+[[extensions]]
+name = "Coordinate Studio proof"
+handle = "coordinate-studio-order-proof"
+type = "ui_extension"
+description = "Shows the customer their approved engraving proof after purchase."
+
+[[extensions.targeting]]
+target = "purchase.thank-you.block.render"
+module = "./src/ThankYou.jsx"
+
+[[extensions.targeting]]
+target = "customer-account.order-status.block.render"
+module = "./src/OrderStatus.jsx"
+
+[extensions.capabilities]
+# Required to call the app backend for signed proof URLs. Must be approved for
+# the app in the Partner Dashboard before the extension can fetch.
+network_access = true

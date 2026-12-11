@@ -8,6 +8,7 @@ Bottom line: the platform's trust boundaries are strong. The product itself is n
 
 - December 11, 2026: items 1, 2, 4, and 16 implemented (size-relative layout, shared outline fonts and renderer with vector-path production export, keyboard map and 44 px controls, one engine shared by server and storefront). See `docs/engineering/ARCHITECTURE.md` → "Layout and typography contract".
 - December 11, 2026: items 3, 5, and 6 implemented without new scopes (checkout validation function for required personalization and fee coverage, Shopify-priced fee product as a nested cart line, quantity-aware add-to-cart with cart-drawer refresh, fee-shortfall review issues). Editing a design from the cart is deferred. See `docs/engineering/SHOPIFY.md` → "Required personalization, fee, and cart handoff".
+- December 11, 2026: items 7 and the no-scope-change half of 10 implemented (proof on the Thank you and Order status pages; Admin order-details block with proof, production status, and review issues). The confirmation-email snippet and the write-back half of 10 (`write_orders`) are deferred. Item 8 (merchant-configurable templates) is next. See `docs/engineering/SHOPIFY.md` → "Order proofs for customers and staff".
 
 ## P0: correctness and trust
 

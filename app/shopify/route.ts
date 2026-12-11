@@ -130,6 +130,17 @@ function documentHtml({ clientId, configured, embeddedLaunch }: { clientId?: str
             </div>
           </section>
 
+          <section class="shopify-availability shopify-fee" aria-labelledby="shopify-proofs-title">
+            <div>
+              <p class="eyebrow">After purchase</p>
+              <h2 id="shopify-proofs-title">Show approved proofs to customers and staff</h2>
+              <ol class="shopify-fee-steps">
+                <li>Customers: in Shopify Admin open Settings › Checkout › Customize. On the Thank you page and the Order status page, add the “Coordinate Studio proof” block. It shows the exact approved engraving and stays hidden on orders without a design.</li>
+                <li>Staff: open any order in Shopify Admin and add the “Coordinate Studio production” block. It shows each item’s proof, production status, and any open review issue.</li>
+              </ol>
+            </div>
+          </section>
+
           <section class="shopify-onboarding" aria-labelledby="shopify-onboarding-title">
             <div>
               <p class="eyebrow">Launch path</p>

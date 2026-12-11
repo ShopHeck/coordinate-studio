@@ -1,0 +1,11 @@
+{
+  "name": "coordinate-studio-order-admin",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@shopify/ui-extensions": "2026.7.4",
+    "preact": "^10.26.0"
+  }
+}

@@ -1,6 +1,7 @@
-// Database smoke test for the personalization fee backstop in paid-order ingest and
-// the fee settings repository. Builds its own tenant, connection, product, and
-// approved storefront designs, then removes them.
+// Database smoke test for the personalization fee backstop in paid-order ingest,
+// the fee settings repository, and the order-proof lookups (buyer and admin).
+// Builds its own tenant, connection, product, and approved storefront designs,
+// then removes them.
 //
 //   DATABASE_URL=postgresql://... npm run test:personalization-fee-db
 import assert from "node:assert/strict";
@@ -23,6 +24,8 @@ const { getPersonalizationFee, setPersonalizationFee } = await import("@/lib/db/
 const { buildDesignDocument } = await import("@/lib/domain/design/build-document");
 const { defaultPersonalization } = await import("@/lib/domain/design/studio");
 const { approvedDesignSnapshotSchema } = await import("@/lib/domain/production/snapshot");
+const { findAdminOrderDesignProofs, findBuyerDesignProofs, loadDesignProofSnapshot } = await import("@/lib/db/design-proof-repository");
+const { generateCustomerProofSvg } = await import("@/lib/domain/storefront/design-proof");
 
 const FEE_VARIANT = "gid://shopify/ProductVariant/990001";
 const EXTERNAL_PRODUCT = "gid://shopify/Product/880001";
@@ -273,7 +276,48 @@ try {
   assert.equal(legacy.createdJobCount, 1);
   assert.equal(legacy.openIssueCount, 0);
 
-  console.log(JSON.stringify({ passed: true, cases: 4, runId }));
+  // 5. Proof lookups: buyer by shop + reference, admin by tenant + shop + order.
+  const unknownRef = `csd_${"z".repeat(43)}`;
+  const buyer = await findBuyerDesignProofs({ shopDomain, references: [paidRef, strippedRef, unknownRef, paidRef] });
+  assert.deepEqual(buyer.map((proof) => proof.reference).sort(), [paidRef, strippedRef].sort());
+  assert.equal(buyer[0].productName, "Bar necklace");
+  assert.deepEqual(
+    await findBuyerDesignProofs({ shopDomain: `other-${runId}.myshopify.com`, references: [paidRef] }),
+    [],
+    "another shop's token never resolves these references",
+  );
+  const loaded = await loadDesignProofSnapshot(paidRef);
+  assert.ok(loaded, "approved reference loads its immutable snapshot");
+  assert.match(generateCustomerProofSvg(loaded.snapshot, "Proof"), /<path/);
+  assert.equal(await loadDesignProofSnapshot(unknownRef), null);
+
+  const adminOrder = await findAdminOrderDesignProofs({
+    tenantId: tenant.id,
+    shopDomain,
+    externalOrderId: strippedOrder.externalOrderId,
+  });
+  assert.ok(adminOrder);
+  assert.equal(adminOrder.items.length, 1);
+  assert.equal(adminOrder.items[0].designReference, strippedRef);
+  assert.ok(adminOrder.items[0].productionJob, "the job status is returned");
+  assert.deepEqual(adminOrder.storefrontIssues.map((issue) => issue.code), ["PERSONALIZATION_FEE_MISSING"]);
+  assert.equal(
+    await findAdminOrderDesignProofs({ tenantId: crypto.randomUUID(), shopDomain, externalOrderId: strippedOrder.externalOrderId }),
+    null,
+    "another tenant cannot read the order",
+  );
+  assert.equal(
+    await findAdminOrderDesignProofs({ tenantId: tenant.id, shopDomain: `other-${runId}.myshopify.com`, externalOrderId: strippedOrder.externalOrderId }),
+    null,
+    "the shop must match the tenant's connection",
+  );
+
+  // A disconnected store stops serving proofs.
+  await prisma.storefrontConnection.update({ where: { id: connection.id }, data: { status: "DISCONNECTED", disconnectedAt: new Date() } });
+  assert.equal(await loadDesignProofSnapshot(paidRef), null);
+  assert.deepEqual(await findBuyerDesignProofs({ shopDomain, references: [paidRef] }), []);
+
+  console.log(JSON.stringify({ passed: true, cases: 5, runId }));
 } finally {
   if (tenantId) {
     const id = tenantId;

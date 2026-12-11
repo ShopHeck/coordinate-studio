@@ -46,6 +46,9 @@ export const requestRateLimitPolicies = {
   shopifyBillingRead: { scope: "shopify-billing-read", limit: 120, windowMs: 60_000 },
   shopifyBillingSync: { scope: "shopify-billing-sync", limit: 10, windowMs: 10 * 60_000 },
   shopifyPaidOrderRecovery: { scope: "shopify-paid-order-recovery", limit: 10, windowMs: 10 * 60_000 },
+  shopifyBuyerDesignProof: { scope: "shopify-buyer-design-proof", limit: 60, windowMs: 60_000 },
+  shopifyAdminOrderProof: { scope: "shopify-admin-order-proof", limit: 120, windowMs: 60_000 },
+  designProofImage: { scope: "design-proof-image", limit: 240, windowMs: 60_000 },
 } satisfies Record<string, RequestRateLimitPolicy>;
 
 export class RequestRateLimitError extends Error {
