@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { personalizationSchema, templateSlugs } from "@/lib/domain/design/studio";
+import { personalizationSchema } from "@/lib/domain/design/studio";
+import { templateDefinitionSchema } from "@/lib/domain/design/template-definition";
 import { catalogRenderTransformSchema } from "@/lib/domain/catalog/render-profile";
 import { DESIGN_FONT_SET } from "@/lib/domain/typography/glyph-font";
 import { approvedPersonalizationFeeSchema } from "@/lib/domain/storefront/personalization-fee";
@@ -46,7 +47,14 @@ const designDocumentSchema = z.object({
   }).strict(),
   elements: z.array(documentElementSchema).max(40),
   warnings: z.array(z.object({
-    code: z.enum(["OUTSIDE_SAFE_AREA", "MISSING_PERSONALIZATION", "UNSUPPORTED_CHARACTERS", "TEXT_TOO_SMALL"]),
+    code: z.enum([
+      "OUTSIDE_SAFE_AREA",
+      "MISSING_PERSONALIZATION",
+      "UNSUPPORTED_CHARACTERS",
+      "TEXT_TOO_SMALL",
+      "TEXT_TOO_LONG",
+      "FONT_NOT_ALLOWED",
+    ]),
     elementId: z.string().max(80).optional(),
     message: z.string().max(240),
   }).strict()).max(40),
@@ -88,8 +96,10 @@ export const approvedDesignSnapshotSchema = z.object({
   }).strict().nullable().optional(),
   template: z.object({
     id: z.string().uuid(),
-    slug: z.enum(templateSlugs),
+    slug: z.string().regex(/^[a-z0-9][a-z0-9-]{0,79}$/),
     version: z.number().int().positive(),
+    /** The definition the design was approved against; absent on older snapshots. */
+    definition: templateDefinitionSchema.optional(),
   }).strict(),
   location: z.object({
     latitude: z.number().finite().min(-90).max(90),

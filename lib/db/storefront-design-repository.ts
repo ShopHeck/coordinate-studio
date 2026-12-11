@@ -15,10 +15,10 @@ import { normalizeLocationProject } from "@/lib/domain/design/project";
 import { buildDesignDocument } from "@/lib/domain/design/build-document";
 import {
   personalizationSchema,
-  templateSlugs,
   type DesignDocument,
   type StudioCanvasState,
 } from "@/lib/domain/design/studio";
+import { resolveTemplateDefinition } from "@/lib/domain/design/template-definition";
 import {
   shopifyNumericIdFromGid,
   shopifyProductGid,
@@ -162,12 +162,12 @@ async function loadReadyVariant(
   const transform = profile ? catalogRenderTransformSchema.safeParse(profile.transform) : null;
   const asset = profile?.storefrontMediaAsset;
   const templates = variant.product.templateProducts
-    .map(({ template }) => template)
-    .filter((template) => (
+    .map(({ template }) => ({ template, definition: resolveTemplateDefinition(template.canvasDefinition) }))
+    .filter(({ template, definition }) => (
       template.tenantId === productLink.tenantId
       && template.status === "ACTIVE"
       && !template.deletedAt
-      && z.enum(templateSlugs).safeParse(template.slug).success
+      && definition !== null
     ));
   if (
     !area
@@ -192,12 +192,13 @@ async function loadReadyVariant(
     product: { name: variant.product.name },
     variant: { name: variant.name, sku: variant.sku },
     engravingArea: engravingAreaDto(area),
-    templates: templates.map((template) => ({
+    templates: templates.map(({ template, definition }) => ({
       id: template.id,
-      slug: z.enum(templateSlugs).parse(template.slug),
+      slug: template.slug,
       name: template.name,
       description: template.description,
       version: template.version,
+      definition: definition!,
     })),
     preview: {
       imageUrl: asset.publicUrl,
@@ -235,9 +236,9 @@ function publicSessionView(
       engravingArea: ready.engravingArea,
       templates: ready.templates.map((template) => ({
         id: template.id,
-        slug: template.slug,
         name: template.name,
         description: template.description,
+        definition: template.definition,
       })),
       preview: {
         imageUrl: ready.preview.imageUrl,
@@ -350,7 +351,7 @@ function buildSessionDocument(
     ...input.location,
   });
   const document = buildDesignDocument({
-    templateSlug: template.slug,
+    template: template.definition,
     personalization,
     engravingArea: ready.engravingArea,
     formattedCoordinates: normalizedLocation.formattedCoordinates,
@@ -420,17 +421,14 @@ function elementCreateData(document: DesignDocument) {
   }));
 }
 
-function cartEngravingDetail(personalization?: {
-  primaryText?: string;
-  dateText?: string;
-  message?: string;
-}) {
-  if (!personalization) return null;
-  const parts = [
-    personalization.primaryText?.trim(),
-    personalization.dateText?.trim(),
-    personalization.message?.trim(),
-  ].filter(Boolean);
+const SHOPPER_TEXT_ELEMENTS = new Set(["names", "date", "message"]);
+
+/** The shopper-entered text exactly as engraved, taken from the approved document. */
+function cartEngravingDetail(document?: { elements?: Array<{ id?: unknown; content?: unknown }> } | null) {
+  const parts = (document?.elements ?? [])
+    .filter((element) => typeof element.id === "string" && SHOPPER_TEXT_ELEMENTS.has(element.id))
+    .map((element) => (typeof element.content === "string" ? element.content.trim() : ""))
+    .filter(Boolean);
   return parts.length ? parts.join(" · ") : null;
 }
 
@@ -504,13 +502,13 @@ export async function approveStorefrontDesign(input: {
         })
         : null;
       const existingCanvas = existingProject?.canvasState as {
-        personalization?: { primaryText?: string; dateText?: string; message?: string };
+        document?: { elements?: Array<{ id?: unknown; content?: unknown }> };
       } | null;
       return approvedResult(session, {
         formattedCoordinates: existingProject?.formattedCoordinates,
         placeLabel: existingProject?.placeLabel,
         templateName: existingProject?.template?.name,
-        engravingText: cartEngravingDetail(existingCanvas?.personalization),
+        engravingText: cartEngravingDetail(existingCanvas?.document),
       }, approvedFeeVariantId(existingProject?.approvedSnapshot));
     }
 
@@ -543,7 +541,7 @@ export async function approveStorefrontDesign(input: {
         ...(fee ? { personalizationFee: { externalVariantId: fee.externalVariantId } } : {}),
       },
       productPreview,
-      template: { id: template.id, slug: template.slug, version: template.version },
+      template: { id: template.id, slug: template.slug, version: template.version, definition: template.definition },
       location: {
         latitude: normalizedLocation.latitude,
         longitude: normalizedLocation.longitude,
@@ -627,7 +625,7 @@ export async function approveStorefrontDesign(input: {
       formattedCoordinates: normalizedLocation.formattedCoordinates,
       placeLabel: normalizedLocation.placeLabel,
       templateName: template.name,
-      engravingText: cartEngravingDetail(personalization),
+      engravingText: cartEngravingDetail(document),
     }, fee?.externalVariantId);
   }));
 }

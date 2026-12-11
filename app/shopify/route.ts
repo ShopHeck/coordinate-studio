@@ -20,6 +20,7 @@ function documentHtml({ clientId, configured, embeddedLaunch }: { clientId?: str
   const appNavigation = clientId && embeddedLaunch
     ? `<s-app-nav>
       <s-link href="#shopify-products">Products</s-link>
+      <s-link href="#shopify-templates">Templates</s-link>
       <s-link href="#shopify-production">Orders &amp; production</s-link>
     </s-app-nav>`
     : "";
@@ -64,6 +65,7 @@ function documentHtml({ clientId, configured, embeddedLaunch }: { clientId?: str
           <nav class="shopify-workspace-nav" aria-label="Coordinate Studio workspace">
             <a href="#shopify-home">Overview</a>
             <a href="#shopify-products">Products</a>
+            <a href="#shopify-templates">Templates</a>
             <a href="#shopify-production">Orders & production</a>
           </nav>
 
@@ -177,6 +179,22 @@ function documentHtml({ clientId, configured, embeddedLaunch }: { clientId?: str
             </div>
 
             <div class="shopify-calibration-workspace" data-calibration-workspace></div>
+          </section>
+
+          <section class="shopify-templates" id="shopify-templates" aria-labelledby="shopify-templates-title">
+            <header>
+              <p class="eyebrow">Design templates</p>
+              <h2 id="shopify-templates-title">Decide what shoppers fill in, and the limits.</h2>
+              <p>Set each template's field labels, character limits, required fields, capital letters, fonts, and the smallest text height your machine engraves cleanly. Changes apply to new designs; approved orders keep the version they were approved with. Choose which templates each product offers under Product setup.</p>
+            </header>
+            <p class="shopify-templates-message" data-templates-message role="status" aria-live="polite">Loading templates…</p>
+            <div class="shopify-template-list" data-template-list></div>
+            <form class="shopify-template-create" data-template-create>
+              <h3>New template</h3>
+              <label>Layout<select name="layoutKey" data-template-layouts required></select></label>
+              <label>Name<input name="name" maxlength="80" required placeholder="Couple's names"></label>
+              <button class="shopify-button" type="submit">Create template</button>
+            </form>
           </section>
 
           <section class="shopify-production-workspace" id="shopify-production" aria-labelledby="shopify-production-title">

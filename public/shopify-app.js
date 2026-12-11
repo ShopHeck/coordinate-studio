@@ -31,6 +31,10 @@
   const feeMessage = document.querySelector("[data-fee-message]");
   const chooseFeeButton = document.querySelector("[data-choose-fee]");
   const clearFeeButton = document.querySelector("[data-clear-fee]");
+  const templatesMessage = document.querySelector("[data-templates-message]");
+  const templateList = document.querySelector("[data-template-list]");
+  const templateCreateForm = document.querySelector("[data-template-create]");
+  const templateLayoutSelect = document.querySelector("[data-template-layouts]");
   const productionCount = document.querySelector("[data-production-count]");
   const productionMessage = document.querySelector("[data-production-message]");
   const productionList = document.querySelector("[data-production-list]");
@@ -434,6 +438,237 @@
       if (clearFeeButton) clearFeeButton.disabled = false;
     }
   }
+
+  // Design templates: the merchant edits constraints; the server validates every value.
+  const templateFieldLimits = { primaryText: 40, dateText: 30, message: 60 };
+  const templateFontNames = { serif: "Keepsake serif", sans: "Modern sans", condensed: "Condensed" };
+  const templateErrors = {
+    TEMPLATE_VERSION_CONFLICT: "This template changed in another window. The latest version is shown; make your change again.",
+    TEMPLATE_LAST_FOR_PRODUCT: "This is the only template on at least one product. Give those products another template under Product setup first.",
+    TEMPLATE_LIMIT_REACHED: "You have reached the template limit. Archive a template you no longer use.",
+    TEMPLATE_NOT_FOUND: "That template is no longer available. The list has been refreshed.",
+    INVALID_DESIGN_TEMPLATE: "Some values are out of range. Check the limits, fonts, and default font, then save again.",
+  };
+
+  function showTemplatesMessage(message, isError = false) {
+    if (!templatesMessage) return;
+    templatesMessage.textContent = message;
+    templatesMessage.classList.toggle("is-error", isError);
+  }
+
+  let templateControlCount = 0;
+
+  function labelled(text, control) {
+    const wrapper = element("div", "shopify-template-control");
+    templateControlCount += 1;
+    control.id = `shopify-template-control-${templateControlCount}`;
+    const label = element("label", "", text);
+    label.htmlFor = control.id;
+    wrapper.append(label, control);
+    return wrapper;
+  }
+
+  function inputControl(name, attributes) {
+    const input = document.createElement("input");
+    input.name = name;
+    for (const [key, value] of Object.entries(attributes)) {
+      if (key === "checked") input.checked = Boolean(value);
+      else input.setAttribute(key, String(value));
+    }
+    return input;
+  }
+
+  function templateEditor(template) {
+    const definition = template.definition;
+    const details = element("details", "shopify-template-card");
+    const summary = element("summary");
+    summary.append(
+      element("strong", "", template.name),
+      element("small", "", `Version ${template.version} · ${template.productCount === 1 ? "1 product" : `${template.productCount} products`}`),
+    );
+    details.append(summary);
+
+    const form = element("form", "shopify-template-form");
+    form.dataset.templateId = template.id;
+    form.dataset.version = String(template.version);
+    form.append(
+      labelled("Name", inputControl("name", { value: template.name, maxlength: 80, required: true })),
+      labelled("Description shown to shoppers", inputControl("description", { value: template.description ?? "", maxlength: 160 })),
+    );
+
+    const fieldKeys = definition.lines.map((line) => line.source).filter((source) => source in templateFieldLimits);
+    if (fieldKeys.length === 0) {
+      form.append(element("p", "shopify-template-note", "Shoppers only choose a place for this layout. There is no text field to configure."));
+    }
+    for (const key of fieldKeys) {
+      const rule = definition.fields[key];
+      const group = element("fieldset", "shopify-template-field");
+      group.dataset.field = key;
+      group.append(
+        element("legend", "", `${rule.label} field`),
+        labelled("Label", inputControl("label", { value: rule.label, maxlength: 40, required: true })),
+        labelled(`Max characters (1–${templateFieldLimits[key]})`, inputControl("maxLength", {
+          type: "number", min: 1, max: templateFieldLimits[key], step: 1, value: rule.maxLength, required: true,
+        })),
+        labelled("Required", inputControl("required", { type: "checkbox", checked: rule.required })),
+        labelled("Engrave in capital letters", inputControl("uppercase", { type: "checkbox", checked: rule.uppercase })),
+      );
+      form.append(group);
+    }
+
+    const fonts = element("fieldset", "shopify-template-fonts");
+    fonts.append(element("legend", "", "Fonts shoppers can choose"));
+    for (const [value, name] of Object.entries(templateFontNames)) {
+      fonts.append(labelled(name, inputControl("font", { type: "checkbox", value, checked: definition.fonts.includes(value) })));
+    }
+    const defaultFont = document.createElement("select");
+    defaultFont.name = "defaultFont";
+    for (const [value, name] of Object.entries(templateFontNames)) {
+      const option = element("option", "", name);
+      option.value = value;
+      option.selected = value === definition.defaultFont;
+      defaultFont.append(option);
+    }
+    form.append(
+      fonts,
+      labelled("Default font", defaultFont),
+      labelled("Smallest text height to engrave (mm)", inputControl("minTextHeightMm", {
+        type: "number", min: 0.3, max: 10, step: 0.05, value: definition.minTextHeightMm, required: true,
+      })),
+    );
+
+    const actions = element("div", "shopify-template-actions");
+    const save = element("button", "shopify-button", "Save template");
+    save.type = "submit";
+    const archive = element("button", "shopify-button is-secondary", "Archive");
+    archive.type = "button";
+    archive.addEventListener("click", () => void archiveTemplate(form, archive));
+    actions.append(save, archive);
+    form.append(actions);
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      void saveTemplate(form);
+    });
+    details.append(form);
+    return details;
+  }
+
+  function renderTemplates(data) {
+    if (!templateList || !templateLayoutSelect) return;
+    const open = new Set([...templateList.querySelectorAll("details[open] form")].map((form) => form.dataset.templateId));
+    templateList.replaceChildren(...data.templates.map((template) => {
+      const editor = templateEditor(template);
+      editor.open = open.has(template.id);
+      return editor;
+    }));
+    if (templateLayoutSelect.options.length === 0) {
+      for (const layout of data.layouts) {
+        const option = element("option", "", layout.name);
+        option.value = layout.key;
+        templateLayoutSelect.append(option);
+      }
+    }
+    showTemplatesMessage(data.templates.length
+      ? `${data.templates.length} active template${data.templates.length === 1 ? "" : "s"}. Open one to change its limits.`
+      : "No active templates. Create one below, then assign it to products.");
+  }
+
+  async function loadTemplates() {
+    if (!embeddedContext) return;
+    try {
+      renderTemplates(await jsonRequest("/api/v1/storefront/templates"));
+    } catch (caught) {
+      showTemplatesMessage(friendlyError(caught instanceof Error ? caught.message : ""), true);
+    }
+  }
+
+  async function afterTemplateChange(message) {
+    await loadTemplates();
+    showTemplatesMessage(message);
+    await loadStudio("", { preserveMessage: true });
+  }
+
+  async function templateFailure(code) {
+    if (code === "TEMPLATE_VERSION_CONFLICT" || code === "TEMPLATE_NOT_FOUND") await loadTemplates();
+    showTemplatesMessage(templateErrors[code] ?? friendlyError(code), true);
+  }
+
+  async function saveTemplate(form) {
+    const fields = {};
+    for (const group of form.querySelectorAll("fieldset[data-field]")) {
+      fields[group.dataset.field] = {
+        label: group.querySelector('[name="label"]').value.trim(),
+        maxLength: Number(group.querySelector('[name="maxLength"]').value),
+        required: group.querySelector('[name="required"]').checked,
+        uppercase: group.querySelector('[name="uppercase"]').checked,
+      };
+    }
+    const fonts = [...form.querySelectorAll('[name="font"]:checked')].map((input) => input.value);
+    const description = form.elements.namedItem("description").value.trim();
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const saved = await jsonRequest(`/api/v1/storefront/templates/${encodeURIComponent(form.dataset.templateId)}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          expectedVersion: Number(form.dataset.version),
+          name: form.elements.namedItem("name").value.trim(),
+          description: description || null,
+          fields,
+          fonts,
+          defaultFont: form.elements.namedItem("defaultFont").value,
+          minTextHeightMm: Number(form.elements.namedItem("minTextHeightMm").value),
+        }),
+      });
+      await afterTemplateChange(`Saved “${saved.name}” as version ${saved.version}. New designs use it now.`);
+    } catch (caught) {
+      await templateFailure(caught instanceof Error ? caught.message : "");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function archiveTemplate(form, button) {
+    if (button.dataset.confirm !== "true") {
+      button.dataset.confirm = "true";
+      button.textContent = "Confirm archive";
+      return;
+    }
+    button.disabled = true;
+    try {
+      const params = new URLSearchParams({ expectedVersion: form.dataset.version });
+      await jsonRequest(`/api/v1/storefront/templates/${encodeURIComponent(form.dataset.templateId)}?${params}`, { method: "DELETE" });
+      await afterTemplateChange("Template archived and removed from its products. Approved orders are unchanged.");
+    } catch (caught) {
+      button.disabled = false;
+      button.dataset.confirm = "";
+      button.textContent = "Archive";
+      await templateFailure(caught instanceof Error ? caught.message : "");
+    }
+  }
+
+  templateCreateForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = templateCreateForm.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const created = await jsonRequest("/api/v1/storefront/templates", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          layoutKey: templateCreateForm.elements.namedItem("layoutKey").value,
+          name: templateCreateForm.elements.namedItem("name").value.trim(),
+        }),
+      });
+      templateCreateForm.reset();
+      await afterTemplateChange(`Created “${created.name}”. Adjust its limits below, then add it to products under Product setup.`);
+    } catch (caught) {
+      await templateFailure(caught instanceof Error ? caught.message : "");
+    } finally {
+      button.disabled = false;
+    }
+  });
 
   function element(tag, className, text) {
     const node = document.createElement(tag);
@@ -1947,6 +2182,7 @@
         loadBilling(returnedFromPlanSelection),
         loadAvailability(),
         loadFee(),
+        loadTemplates(),
         loadProduction(),
       ]);
       workspaceInitialized = true;

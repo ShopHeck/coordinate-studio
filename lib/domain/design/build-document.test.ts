@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { builtinTemplateDefinition } from "@/lib/domain/design/template-definition";
+
 import { buildDesignDocument } from "./build-document";
 import { MIN_ENGRAVING_TEXT_MM, type DesignDocument } from "./layout";
 import { defaultPersonalization, templateSlugs } from "./studio";
@@ -32,7 +34,7 @@ describe("buildDesignDocument", () => {
   it.each(sizes)("fits every template inside a %i × %i mm safe area", (width, height) => {
     for (const templateSlug of templateSlugs) {
       const document = buildDesignDocument({
-        templateSlug,
+        template: builtinTemplateDefinition(templateSlug),
         personalization: defaultPersonalization(templateId),
         engravingArea: area(width, height),
         formattedCoordinates: coordinates,
@@ -46,7 +48,7 @@ describe("buildDesignDocument", () => {
 
   it("scales text with the engraving area instead of using fixed millimetres", () => {
     const build = (width: number, height: number) => buildDesignDocument({
-      templateSlug: "coordinates-with-names",
+      template: builtinTemplateDefinition("coordinates-with-names"),
       personalization: defaultPersonalization(templateId),
       engravingArea: area(width, height),
       formattedCoordinates: coordinates,
@@ -58,7 +60,7 @@ describe("buildDesignDocument", () => {
 
   it("fills a meaningful share of the safe area at the standard size", () => {
     const document = buildDesignDocument({
-      templateSlug: "minimal-coordinates",
+      template: builtinTemplateDefinition("minimal-coordinates"),
       personalization: defaultPersonalization(templateId),
       engravingArea: area(300, 200, 10),
       formattedCoordinates: coordinates,
@@ -69,7 +71,7 @@ describe("buildDesignDocument", () => {
 
   it("measures text with the same glyph advances it renders", () => {
     const document = buildDesignDocument({
-      templateSlug: "coordinates-with-names",
+      template: builtinTemplateDefinition("coordinates-with-names"),
       personalization: { ...defaultPersonalization(templateId), primaryText: "WWWW iiii", fontFamily: "condensed" },
       engravingArea: area(50, 28),
       formattedCoordinates: coordinates,
@@ -85,7 +87,7 @@ describe("buildDesignDocument", () => {
 
   it("returns an actionable warning when the user enlarges text past the safe area", () => {
     const document = buildDesignDocument({
-      templateSlug: "minimal-coordinates",
+      template: builtinTemplateDefinition("minimal-coordinates"),
       personalization: { ...defaultPersonalization(templateId), fontScale: 1.25, letterSpacingMm: 0.5 },
       engravingArea: area(85, 54),
       formattedCoordinates: coordinates,
@@ -98,7 +100,7 @@ describe("buildDesignDocument", () => {
 
   it("blocks text that would be too small to engrave legibly", () => {
     const document = buildDesignDocument({
-      templateSlug: "location-and-short-message",
+      template: builtinTemplateDefinition("location-and-short-message"),
       personalization: { ...defaultPersonalization(templateId), message: "Where our whole story began, long ago" },
       engravingArea: area(12, 3, 0.3),
       formattedCoordinates: coordinates,
@@ -112,7 +114,7 @@ describe("buildDesignDocument", () => {
 
   it("blocks characters the engraving font cannot cut", () => {
     const document = buildDesignDocument({
-      templateSlug: "coordinates-with-names",
+      template: builtinTemplateDefinition("coordinates-with-names"),
       personalization: { ...defaultPersonalization(templateId), primaryText: "M ♥ A 🙂" },
       engravingArea: area(50, 28),
       formattedCoordinates: coordinates,
@@ -126,7 +128,7 @@ describe("buildDesignDocument", () => {
 
   it("substitutes primes in faces without them instead of rejecting DMS coordinates", () => {
     const document = buildDesignDocument({
-      templateSlug: "minimal-coordinates",
+      template: builtinTemplateDefinition("minimal-coordinates"),
       personalization: { ...defaultPersonalization(templateId), fontFamily: "sans" },
       engravingArea: area(50, 12),
       formattedCoordinates: "40° 42′ 46.08″ N, 74° 0′ 21.60″ W",
@@ -137,7 +139,7 @@ describe("buildDesignDocument", () => {
   it("keeps the icon beside the text and inside the area at pendant scale", () => {
     for (const templateSlug of ["compass-location", "heart-location"] as const) {
       const document = buildDesignDocument({
-        templateSlug,
+        template: builtinTemplateDefinition(templateSlug),
         personalization: defaultPersonalization(templateId),
         engravingArea: area(25, 12),
         formattedCoordinates: coordinates,
@@ -152,7 +154,7 @@ describe("buildDesignDocument", () => {
 
   it("is deterministic for the same approved inputs", () => {
     const input = {
-      templateSlug: "minimal-coordinates" as const,
+      template: builtinTemplateDefinition("minimal-coordinates"),
       personalization: defaultPersonalization(templateId),
       engravingArea: area(38, 8),
       formattedCoordinates: coordinates,

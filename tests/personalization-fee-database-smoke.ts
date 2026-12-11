@@ -11,6 +11,7 @@ import { PrismaClient } from "@prisma/client";
 import { config } from "dotenv";
 
 import { prismaPgConfig } from "@/lib/db/connection";
+import { builtinTemplateDefinition } from "@/lib/domain/design/template-definition";
 
 config({ path: ".env.local", quiet: true });
 config({ quiet: true });
@@ -47,7 +48,7 @@ async function approvedDesign(input: {
   const personalization = defaultPersonalization(input.templateId);
   const formattedCoordinates = "40.712800° N, 74.006000° W";
   const document = buildDesignDocument({
-    templateSlug: "minimal-coordinates",
+    template: builtinTemplateDefinition("minimal-coordinates"),
     personalization,
     engravingArea: input.area,
     formattedCoordinates,

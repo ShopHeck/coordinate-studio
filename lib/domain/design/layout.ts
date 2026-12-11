@@ -26,14 +26,35 @@ export const templateSlugs = [
 
 export type DesignTemplateSlug = (typeof templateSlugs)[number];
 
-/** The personalization field each template collects beyond the location itself. */
-export const templateTextField: Partial<Record<DesignTemplateSlug, "primaryText" | "dateText" | "message">> = {
-  "coordinates-with-date": "dateText",
-  "coordinates-with-names": "primaryText",
-  "location-and-short-message": "message",
+/** Where each engraved line takes its content from. */
+export const templateLineSources = ["coordinates", "placeLabel", "primaryText", "dateText", "message"] as const;
+export type TemplateLineSource = (typeof templateLineSources)[number];
+
+/** Shopper-entered fields a template can collect beyond the location itself. */
+export const templateTextFields = ["primaryText", "dateText", "message"] as const;
+export type TemplateTextField = (typeof templateTextFields)[number];
+
+/** Hard upper bounds per field; merchants can only tighten them. */
+export const TEMPLATE_FIELD_LIMITS: Record<TemplateTextField, number> = { primaryText: 40, dateText: 30, message: 60 };
+
+export type TemplateFieldRule = { label: string; maxLength: number; required: boolean; uppercase: boolean };
+
+/**
+ * A template as data: the ordered lines, an optional mark, and the merchant's
+ * constraints. Validated by `templateDefinitionSchema` before it reaches this engine.
+ */
+export type TemplateDefinition = {
+  schemaVersion: 3;
+  layoutKey: DesignTemplateSlug;
+  icon: "compass" | "heart" | null;
+  lines: Array<{ source: TemplateLineSource; weight: number }>;
+  fields: Partial<Record<TemplateTextField, TemplateFieldRule>>;
+  fonts: DesignFontFamily[];
+  defaultFont: DesignFontFamily;
+  minTextHeightMm: number;
 };
 
-/** Smallest cap-to-descender text height that engraves legibly on typical lasers. */
+/** Default smallest cap-to-descender text height that engraves legibly on typical lasers. */
 export const MIN_ENGRAVING_TEXT_MM = 0.6;
 
 /** Share of the safe area that text fills at the standard (1.0) size. */
@@ -72,7 +93,13 @@ export type DesignDocumentElement = {
 };
 
 export type DesignWarning = {
-  code: "OUTSIDE_SAFE_AREA" | "MISSING_PERSONALIZATION" | "UNSUPPORTED_CHARACTERS" | "TEXT_TOO_SMALL";
+  code:
+    | "OUTSIDE_SAFE_AREA"
+    | "MISSING_PERSONALIZATION"
+    | "UNSUPPORTED_CHARACTERS"
+    | "TEXT_TOO_SMALL"
+    | "TEXT_TOO_LONG"
+    | "FONT_NOT_ALLOWED";
   elementId?: string;
   message: string;
 };
@@ -89,41 +116,53 @@ export type DesignDocument = {
 };
 
 type LineSpec = { id: string; role: string; content: string; weight: number; type: "text" | "coordinates" };
-type TemplateSpec = { icon?: "compass" | "heart"; lines: LineSpec[]; missing: string[] };
+type TemplateSpec = { icon?: "compass" | "heart"; lines: LineSpec[]; warnings: DesignWarning[] };
+
+const lineIds: Record<TemplateLineSource, string> = {
+  coordinates: "coordinates",
+  placeLabel: "place",
+  primaryText: "names",
+  dateText: "date",
+  message: "message",
+};
 
 function templateSpec(input: {
-  templateSlug: DesignTemplateSlug;
+  template: TemplateDefinition;
   personalization: LayoutPersonalization;
   formattedCoordinates: string;
   placeLabel?: string | null;
 }): TemplateSpec {
-  const { personalization: p, formattedCoordinates } = input;
-  const place = input.placeLabel?.trim() || "Selected place";
-  const coordinates = (weight: number): LineSpec => ({ id: "coordinates", role: "Coordinates", content: formattedCoordinates, weight, type: "coordinates" });
-  const text = (id: string, role: string, content: string, weight: number): LineSpec => ({ id, role, content, weight, type: "text" });
-  switch (input.templateSlug) {
-    case "minimal-coordinates":
-      return { lines: [coordinates(1)], missing: [] };
-    case "coordinates-with-date":
-      return {
-        lines: [text("date", "Date", p.dateText || "Add a date", 1), coordinates(0.8)],
-        missing: p.dateText ? [] : ["Add a date before approval."],
-      };
-    case "coordinates-with-names":
-      return {
-        lines: [text("names", "Names", p.primaryText || "Add names", 1), coordinates(0.7)],
-        missing: p.primaryText ? [] : ["Add names or initials before approval."],
-      };
-    case "compass-location":
-      return { icon: "compass", lines: [coordinates(1)], missing: [] };
-    case "heart-location":
-      return { icon: "heart", lines: [text("place", "Place", place, 1), coordinates(0.8)], missing: [] };
-    case "location-and-short-message":
-      return {
-        lines: [text("place", "Place", place, 0.82), text("message", "Message", p.message || "Add a message", 1), coordinates(0.67)],
-        missing: p.message ? [] : ["Add a short message before approval."],
-      };
+  const { template, personalization: p, formattedCoordinates } = input;
+  const lines: LineSpec[] = [];
+  const warnings: DesignWarning[] = [];
+  for (const line of template.lines) {
+    const id = lineIds[line.source];
+    if (line.source === "coordinates") {
+      lines.push({ id, role: "Coordinates", content: formattedCoordinates, weight: line.weight, type: "coordinates" });
+      continue;
+    }
+    if (line.source === "placeLabel") {
+      lines.push({ id, role: "Place", content: input.placeLabel?.trim() || "Selected place", weight: line.weight, type: "text" });
+      continue;
+    }
+    const rule = template.fields[line.source];
+    if (!rule) continue;
+    const raw = p[line.source].trim();
+    if (!raw) {
+      if (!rule.required) continue;
+      warnings.push({ code: "MISSING_PERSONALIZATION", elementId: id, message: `Add ${rule.label.toLowerCase()} before approval.` });
+      lines.push({ id, role: rule.label, content: `Add ${rule.label.toLowerCase()}`, weight: line.weight, type: "text" });
+      continue;
+    }
+    if (characterCount(raw) > rule.maxLength) {
+      warnings.push({ code: "TEXT_TOO_LONG", elementId: id, message: `${rule.label} is limited to ${rule.maxLength} characters.` });
+    }
+    lines.push({ id, role: rule.label, content: rule.uppercase ? raw.toUpperCase() : raw, weight: line.weight, type: "text" });
   }
+  if (!template.fonts.includes(p.fontFamily)) {
+    warnings.push({ code: "FONT_NOT_ALLOWED", message: "Choose one of the fonts offered for this design." });
+  }
+  return { icon: template.icon ?? undefined, lines, warnings };
 }
 
 const round = (value: number) => Math.round(value * 10_000) / 10_000;
@@ -137,7 +176,7 @@ function outside(element: DesignDocumentElement, safeRect: DesignDocument["safeR
 }
 
 export function layoutDesignDocument(input: {
-  templateSlug: DesignTemplateSlug;
+  template: TemplateDefinition;
   personalization: LayoutPersonalization;
   engravingArea: CatalogEngravingArea;
   formattedCoordinates: string;
@@ -226,7 +265,7 @@ export function layoutDesignDocument(input: {
     lineTop += fontSizeMm * metrics.height + LINE_GAP_EM * base;
   });
 
-  const warnings: DesignWarning[] = spec.missing.map((message) => ({ code: "MISSING_PERSONALIZATION", message }));
+  const warnings: DesignWarning[] = [...spec.warnings];
   for (const line of spec.lines) {
     const missing = unsupportedCharacters(font, line.content);
     if (missing.length) {
@@ -238,7 +277,7 @@ export function layoutDesignDocument(input: {
     }
   }
   const smallest = Math.min(...spec.lines.map((line) => line.weight * base * metrics.height));
-  if (smallest < MIN_ENGRAVING_TEXT_MM) {
+  if (smallest < input.template.minTextHeightMm) {
     warnings.push({
       code: "TEXT_TOO_SMALL",
       message: `Text would be ${smallest.toFixed(2)} mm tall, too small to engrave clearly. Shorten it or choose a layout with fewer lines.`,

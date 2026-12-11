@@ -1,3 +1,5 @@
+import type { TemplateDefinition } from "@/lib/domain/design/layout";
+
 import type { CatalogRenderTransform } from "@/lib/domain/catalog/render-profile";
 
 export type CatalogEngravingArea = {
@@ -50,6 +52,7 @@ export type CatalogDesignTemplate = {
   name: string;
   description: string | null;
   version: number;
+  definition: TemplateDefinition;
   productIds: string[];
 };
 

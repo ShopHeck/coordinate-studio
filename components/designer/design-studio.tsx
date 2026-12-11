@@ -13,10 +13,16 @@ import { layoutDesignDocument } from "@/lib/domain/design/layout";
 import {
   defaultPersonalization,
   isStudioCanvasState,
-  templateSlugs,
   type Personalization,
 } from "@/lib/domain/design/studio";
+import { builtinTemplateDefinition, templateFieldKeys } from "@/lib/domain/design/template-definition";
 import type { CoordinateFormat } from "@/lib/domain/coordinates/format";
+
+const fontOptions: Array<{ value: Personalization["fontFamily"]; label: string }> = [
+  { value: "serif", label: "Keepsake serif" },
+  { value: "sans", label: "Modern sans" },
+  { value: "condensed", label: "Condensed" },
+];
 
 const DesignCanvas = dynamic(() => import("@/components/designer/design-canvas"), {
   ssr: false,
@@ -106,12 +112,12 @@ export function DesignStudio({
     ? templates.filter((template) => template.productIds.includes(selected.product.id))
     : [];
   const selectedTemplate = compatibleTemplates.find((template) => template.id === personalization?.templateId) ?? compatibleTemplates[0];
-  const templateSlug = templateSlugs.find((slug) => slug === selectedTemplate?.slug) ?? "minimal-coordinates";
+  const definition = selectedTemplate?.definition ?? builtinTemplateDefinition("minimal-coordinates");
   const font = useGlyphFont(personalization?.fontFamily ?? "serif");
   const document = project && personalization && selected?.variant.engravingArea && font
     ? layoutDesignDocument({
         font,
-        templateSlug,
+        template: definition,
         personalization,
         engravingArea: selected.variant.engravingArea,
         formattedCoordinates: project.formattedCoordinates,
@@ -243,7 +249,12 @@ export function DesignStudio({
                   className={template.id === personalization.templateId ? "is-selected" : ""}
                   key={template.id}
                   type="button"
-                  onClick={() => updatePersonalization({ templateId: template.id })}
+                  onClick={() => updatePersonalization({
+                    templateId: template.id,
+                    ...(template.definition.fonts.includes(personalization.fontFamily)
+                      ? {}
+                      : { fontFamily: template.definition.defaultFont }),
+                  })}
                   aria-pressed={template.id === personalization.templateId}
                 >
                   <span>{String(index + 1).padStart(2, "0")}</span>
@@ -256,25 +267,28 @@ export function DesignStudio({
 
           <fieldset className="personalization-fields" disabled={locked}>
             <legend>Personalize</legend>
-            {templateSlug === "coordinates-with-names" && (
-              <label htmlFor="primary-text">Names or initials
-                <input id="primary-text" maxLength={40} value={personalization.primaryText} onChange={(event) => updatePersonalization({ primaryText: event.target.value })} />
-              </label>
-            )}
-            {templateSlug === "coordinates-with-date" && (
-              <label htmlFor="date-text">Date
-                <input id="date-text" maxLength={30} value={personalization.dateText} onChange={(event) => updatePersonalization({ dateText: event.target.value })} />
-              </label>
-            )}
-            {templateSlug === "location-and-short-message" && (
-              <label htmlFor="message-text">Short message
-                <input id="message-text" maxLength={60} value={personalization.message} onChange={(event) => updatePersonalization({ message: event.target.value })} />
-              </label>
-            )}
+            {templateFieldKeys(definition).map((field) => {
+              const rule = definition.fields[field];
+              if (!rule) return null;
+              const id = `personalization-${field}`;
+              return (
+                <label htmlFor={id} key={field}>{rule.label}{rule.required ? "" : " (optional)"}
+                  <input
+                    id={id}
+                    maxLength={rule.maxLength}
+                    required={rule.required}
+                    value={personalization[field]}
+                    onChange={(event) => updatePersonalization({ [field]: event.target.value })}
+                  />
+                </label>
+              );
+            })}
             <div className="personalization-row">
               <label htmlFor="font-family">Typeface
                 <select id="font-family" value={personalization.fontFamily} onChange={(event) => updatePersonalization({ fontFamily: event.target.value as Personalization["fontFamily"] })}>
-                  <option value="serif">Keepsake serif</option><option value="sans">Modern sans</option><option value="condensed">Condensed</option>
+                  {fontOptions.filter((option) => definition.fonts.includes(option.value)).map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
                 </select>
               </label>
               <label htmlFor="alignment">Alignment

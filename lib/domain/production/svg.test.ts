@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { builtinTemplateDefinition } from "@/lib/domain/design/template-definition";
+
 import { generateProductionSvg } from "./svg";
 import { buildDesignDocument } from "@/lib/domain/design/build-document";
 import { snapshot } from "@/lib/domain/production/test-fixtures";
@@ -36,7 +38,7 @@ describe("generateProductionSvg", () => {
 
   describe("outline documents", () => {
     const document = buildDesignDocument({
-      templateSlug: "heart-location",
+      template: builtinTemplateDefinition("heart-location"),
       personalization: { ...snapshot.personalization, primaryText: "M & H" },
       engravingArea: snapshot.engravingArea,
       formattedCoordinates: snapshot.location.formattedCoordinates,
