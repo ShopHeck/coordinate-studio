@@ -6,8 +6,9 @@
 
 This is the editable engineering and operations contract behind the public
 Privacy Policy. It is not legal advice. Counsel must review the public policy,
-merchant terms, retention bases, cross-border processing, and final Shopify
-questionnaire before App Store submission.
+merchant terms, retention bases, and cross-border processing before App Store
+submission. The Shopify questionnaire was truthfully completed on August 1,
+2026; completion is not counsel approval or Shopify approval.
 
 ## Invariants
 
@@ -79,8 +80,9 @@ future review time.
 | Backups | Disaster recovery | Rolling provider period, target 35 days | Expire automatically; no restore to production without replaying deletions | Provider setting and restore drill pending |
 
 The final three status values above matter: a documented target is not the same
-as a verified production control. Shopify protected-data attestations remain
-blocked until each pending item is implemented and rehearsed on staging.
+as a verified production control. The 9/9 questionnaire remains a draft until
+submission, and Shopify protected-data approval remains blocked until each
+pending item is implemented and rehearsed on staging.
 
 ## Request dispositions
 
@@ -153,10 +155,14 @@ the backup deletion-replay drill.
   staging; development flows and staging database/Storage boundaries pass.
 - Configure a distinct `CRON_SECRET` in production. Staging already proves one
   authenticated hosted delivery and one rejected delivery.
-- Confirm Supabase backup duration and rehearse deletion after restore.
+- Confirm Supabase backup duration and execute the isolated restore plus
+  deletion-ledger replay in `docs/launch/DISASTER_RECOVERY_RUNBOOK.md`.
 - Obtain legal review of Privacy Policy, Terms, merchant DPA, legal bases, and
   seven-year accounting retention.
-- Deploy a new Shopify app version so the config-managed compliance
-  subscriptions become active.
-- Confirm deliveries in Shopify webhook logs and do not rely only on a manual
-  CLI trigger.
+- Active production app version `coordinate-studio-production-2-rc` contains
+  the config-managed compliance subscriptions, and Shopify's common-error gate
+  passes the configuration/HMAC boundary.
+- All three official Shopify CLI sample topics return HTTP 200 on the isolated
+  staging deployment. This verifies the endpoint only; Shopify documents that
+  CLI samples do not verify subscriptions, so retain the active-version evidence
+  separately and record genuine customer/shop outcomes when Shopify sends them.

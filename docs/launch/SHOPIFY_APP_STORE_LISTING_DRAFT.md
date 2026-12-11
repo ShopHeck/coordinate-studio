@@ -1,68 +1,100 @@
 # Coordinate Studio App Store listing draft
 
-This copy describes only the v1 behavior currently implemented. Pricing values
-must be entered only in Shopify's Pricing section after approval; do not add
-prices to screenshots, the icon, overview, or feature copy.
+This copy describes the current shipped behavior. The canonical,
+character-limit-tested field values are stored in
+`docs/launch/shopify-app-store-listing.en.json`. Pricing values must be entered
+only in Shopify's Pricing section; do not add prices to screenshots, the icon,
+overview, or feature copy.
 
 ## Core listing fields
 
 **App name:** Coordinate Studio
 
-**Subtitle:** Location personalization for engraved products
+**Subtitle:** Live engraving previews, map pin-drop & batch laser SVGs
 
-**Short description:** Let shoppers personalize selected products with meaningful locations, approve an exact preview, and send paid designs into a production-ready engraving workflow.
+**Introduction:** Live engraving previews with map pin-drop, Studio Proof Plates, and batch laser-ready SVG exports.
 
 **Primary language:** English
 
 **Sales-channel requirement:** Merchant must have Online Store
 
-**Recommended category direction:** Store design / Product options or custom products. Confirm the final category and tags against the choices currently shown in Shopify's submission form.
+**Primary category:** Selling products / Custom products / Custom products - Other
 
-## Overview
+## App details
 
-Coordinate Studio connects selected Shopify products to a guided location-personalization experience. Merchants import only the products they want to support, configure the physical engraving area, approve the product image and placement, and publish when every setup check passes.
+Turn your jewelry, leather, or keepsake store into a live engraving studio. Shoppers search a place or drop a map pin, pick a layout and etched finish, and preview their exact engraving on your product before adding to cart. No blank product photos? Upload private blanks or generate Studio Proof Plates in seconds. When an order is paid, review the inline mm-accurate proof and batch-download laser-ready SVGs in one ZIP—no manual file prep.
 
-Shoppers personalize from the product page, review the exact approved product preview, and add the real Shopify variant to cart. Shopify remains responsible for product price, discounts, tax, checkout, payment, customer records, and fulfillment.
+## Feature list
 
-After a personalized order is paid, Coordinate Studio creates an immutable production job and a clean SVG for operator review. Cancellation and refund events stop unstarted work where safe and preserve completed production history for review.
+- Live engraving previews with map pin-drop and dark/light etched finishes
+- Visual drag-and-resize calibration with quick presets for jewelry & keepsakes
+- Upload private blank photos or generate Studio Proof Plates in 8 shapes
+- Single-step Approve & Add to Cart with clean order line-item properties
+- Inline mm-accurate SVG proofs and one-click batch ZIP downloads for lasers
 
-## Feature bullets
+## App discovery content
 
-- Import selected Shopify products and variants into a guided setup workspace.
-- Calibrate engraving dimensions, safe margins, templates, and preview placement.
-- Add location personalization through a Shopify theme app block.
-- Preserve the shopper-approved design through cart, checkout, and production.
-- Generate private, production-ready SVG files from immutable approved snapshots.
-- Review orders, production status, privacy requests, billing delivery, and operational alerts.
+**Search terms:**
+
+1. custom engraving
+2. laser engraving svg
+3. engraving preview
+4. coordinate jewelry
+5. product personalizer
+
+Each term represents one factual merchant intent, stays within Shopify's
+20-character limit, and avoids competitor names and the prohibited `Shopify`
+search term.
+
+**Web title:** Coordinate Studio: Live Engraving Previews & Laser SVGs
+
+**Web meta description:** Add live engraving previews, map pin-drop coordinates, Studio Proof Plates, and one-click batch laser SVG ZIP exports to your personalized products.
+
+**Integration:** Mapbox
 
 ## Requirements and limitations
 
 - Requires a Shopify Online Store theme that supports theme app blocks.
-- Merchants must supply accurate product images and physically measure each engraving area.
-- Coordinate Studio prepares files for operator review; it does not directly control engraving machines.
-- The initial release supports English merchant and shopper interfaces.
+- Merchants calibrate each engraving area using their Shopify product photos, uploaded private blank photos, or generated Studio Proof Plates.
+- Coordinate Studio prepares mm-accurate SVG files for operator review; it does not directly control engraving machines.
+- The current release supports English merchant and shopper interfaces.
 - Display previews preserve the approved image and calibrated placement but do not guarantee exact physical color or material finish.
 
 ## Pricing section handoff
 
-Starter, Studio, and Scale are created inside Shopify App Pricing at the
-approved monthly prices and 14-day trials. Their English display names and
-three factual top features are saved in the submission form. Shopify's
-outside-billing attestation remains unchecked.
+Update Starter, Studio, and Scale in Shopify Managed App Pricing to match the
+revised $19/$49/$149 monthly prices with 14-day trials and 10/50/250 product
+allowances (50/300/1,500 included SVG exports; $0.35/$0.25/$0.15 overages).
+Shopify's outside-billing attestation remains unchecked.
 
-Do not describe included exports or overage prices as active billing until the
-`production_ready_export` meter can be created and its graduated tiers are
-saved. The repository's server-owned entitlements and runtime mappings must
-match the final Shopify contract before enforcement is enabled.
+Use six factual plan features so merchants can compare allowances without
+opening a support ticket:
+
+- **Starter ($19/mo):** 10 personalized products; 50 ready SVG exports; map
+  pin-drop & live engraving preview; Studio proof plates & blank uploads; inline
+  mm-accurate SVG proofs; one-click batch SVG ZIP downloads.
+- **Studio ($49/mo):** 50 personalized products; 300 ready SVG exports; map
+  pin-drop & live engraving preview; Studio proof plates & blank uploads; inline
+  mm-accurate SVG proofs; one-click batch SVG ZIP downloads.
+- **Scale ($149/mo):** 250 personalized products; 1,500 ready SVG exports; map
+  pin-drop & live engraving preview; Studio proof plates & blank uploads; inline
+  mm-accurate SVG proofs; one-click batch SVG ZIP downloads.
+
+Do not advertise staff-seat, store-location, or kiosk allowances.
+
+## Merchant resources
+
+- FAQ: `https://studio.ourcoordinates.com/faq`
+- Tutorial: `https://studio.ourcoordinates.com/merchant-setup`
+- Changelog: `https://studio.ourcoordinates.com/changelog`
+- Support: `https://studio.ourcoordinates.com/support`
+- Privacy: `https://studio.ourcoordinates.com/privacy`
 
 ## Required media
 
-1. Product import and setup workspace.
-2. Physical engraving calibration with safe area visible.
-3. Shopper product-page personalization on the approved product image.
-4. Shopify cart with the personalized real variant and no sensitive cart data.
-5. Paid-order production queue and immutable design review.
-6. SVG export/QC or launch-operations view.
+1. Product import and Calibration Bench with drag-and-resize overlay, blank photo upload, and Studio Proof Plate generator.
+2. Shopper product-page designer with interactive map pin-drop and live etched preview.
+3. Paid-order Production Queue with inline mm-accurate SVG proof and one-click batch ZIP export.
 
 Every screenshot must show a unique shipped UI state, exclude browser chrome,
 desktop backgrounds, credentials, buyer data, private coordinates, prices,

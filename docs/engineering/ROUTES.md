@@ -4,7 +4,7 @@ Legend: **Public** = anonymous; **Owner** = customer-owned/guest token; **Staff*
 
 | Route | Access | Rendering | Purpose | Sprint |
 | --- | --- | --- | --- | --- |
-| `/` | Public | Static/cached | Brand promise and entry points | 1 shell |
+| `/` | Public | Server-rendered | Merchant offer, direct Shopify installation, centralized pricing, and secondary existing-workspace links | Merchant activation release |
 | `/products` | Public | Dynamic now; cache policy later | Browse active products | 2 functional |
 | `/products/[slug]` | Public | Dynamic availability | Product/variant detail | 2 functional |
 | `/design/new` | Public | Dynamic/no-store data | Product and location workflow | 2 functional |
@@ -15,7 +15,7 @@ Legend: **Public** = anonymous; **Owner** = customer-owned/guest token; **Staff*
 | `/auth/sign-in` | Public | Dynamic | Supabase magic-link entry with safe return path | 3 functional when configured |
 | `/auth/callback` | Provider callback | Dynamic | Exchange one-time auth code and redirect safely | 3 functional when configured |
 | `/api/v1/storefront/shopify/install` | Legacy bookmark | Dynamic/no-store | Redirect to App Home without accepting shop or tenant authority | Retired standalone path |
-| `/shopify` | Untrusted shell, then verified Shopify merchant | Raw embedded shell + static client | App Home identity bootstrap, billing, availability control, product import/calibration, and publication | Shopify submission candidate |
+| `/shopify` | Untrusted shell, then verified Shopify merchant | Raw embedded shell + static client | App Home identity bootstrap, billing, availability control, product import/calibration, publication, and operator-triggered paid-order reconciliation | Shopify submission candidate |
 | `/account` | Signed in | Dynamic | Customer overview | 1 shell |
 | `/account/designs` | Signed in | Dynamic | Tenant-scoped claimed designs | 3 functional |
 | `/account/orders` | Signed in | Dynamic | Tenant-scoped owned order history/status | 4 functional |
@@ -33,7 +33,10 @@ Legend: **Public** = anonymous; **Owner** = customer-owned/guest token; **Staff*
 | `/terms` | Public | Static legal content | Service terms | Shopify 11 local |
 | `/support` | Public | Static support content | Contact, response targets, and safe support guidance | Shopify 11 local |
 | `/data-deletion` | Public | Static legal content | Access/deletion request instructions | Shopify 11 local |
+| `/merchant-setup` | Public | Static/cached | Canonical merchant setup tutorial for the App Store listing | Shopify submission candidate |
+| `/shopify-setup` | Public | Static/cached | Backward-compatible alias for saved setup links | Shopify submission candidate |
 | `/api/v1/privacy/requests/[requestId]/export` | Owner/admin with `privacy:manage` | Dynamic/private download | Verified private compliance export artifact | Shopify 11 development-accepted |
+| `/api/v1/shopify/onboarding` | Verified Shopify session + `catalog:manage` | Dynamic/private no-store | Saved product, plan, and production progress for the trusted store; theme placement explicitly unverified | Merchant activation release |
 | `/api/internal/workers/privacy` | Vercel cron with server bearer | Dynamic/no-store | Durable export, media purge, and 90/180-day retention batch | Shopify 11 development-accepted |
 | `/api/internal/workers/shopify-billing` | Vercel cron with server bearer | Dynamic/no-store | Leased App Events delivery and canonical subscription reconciliation | Shopify 12 local |
 

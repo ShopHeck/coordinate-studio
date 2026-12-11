@@ -14,7 +14,12 @@ import {
   shopifyImageSchema,
   shopifyMediaNodeSchema,
 } from "@/lib/domain/storefront/media";
+import {
+  normalizeShopifyPaidOrder,
+  type NormalizedShopifyPaidOrder,
+} from "@/lib/domain/storefront/shopify-order";
 import { normalizeShopifyScopes } from "@/lib/domain/storefront/shopify-scopes";
+import { shopifyInboundClientSecrets } from "@/lib/security/shopify-client-secrets";
 
 const encoder = new TextEncoder();
 
@@ -44,10 +49,10 @@ function bytesToBase64(bytes: Uint8Array) {
   return btoa(binary);
 }
 
-async function hmac(message: string, encoding: "hex" | "base64") {
+async function hmac(message: string, encoding: "hex" | "base64", secret = requireEnv("SHOPIFY_CLIENT_SECRET")) {
   const key = await crypto.subtle.importKey(
     "raw",
-    encoder.encode(requireEnv("SHOPIFY_CLIENT_SECRET")),
+    encoder.encode(secret),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"],
@@ -98,7 +103,11 @@ export async function verifyShopifyOAuthQuery(params: URLSearchParams) {
 }
 
 export async function verifyShopifyWebhook(payload: string, provided: string | null) {
-  return Boolean(provided) && constantTimeEqual(await hmac(payload, "base64"), provided ?? "");
+  if (!provided) return false;
+  for (const secret of shopifyInboundClientSecrets()) {
+    if (constantTimeEqual(await hmac(payload, "base64", secret), provided)) return true;
+  }
+  return false;
 }
 
 const tokenResponseSchema = z.object({
@@ -227,6 +236,40 @@ const productsResponseSchema = z.object({
   errors: z.array(z.object({ message: z.string() })).optional(),
 });
 
+const shopifyPaidOrderResponseSchema = z.object({
+  data: z.object({
+    order: z.object({
+      id: z.string().regex(/^gid:\/\/shopify\/Order\/\d+$/),
+      name: z.string().trim().min(1).max(100),
+      currencyCode: z.string().length(3),
+      currentSubtotalPriceSet: z.object({
+        shopMoney: z.object({ amount: z.string(), currencyCode: z.string().length(3) }),
+      }),
+      currentTotalPriceSet: z.object({
+        shopMoney: z.object({ amount: z.string(), currencyCode: z.string().length(3) }),
+      }),
+      displayFinancialStatus: z.string().trim().min(1).max(40),
+      processedAt: z.string().datetime().nullable(),
+      lineItems: z.object({
+        nodes: z.array(z.object({
+          id: z.string().regex(/^gid:\/\/shopify\/LineItem\/\d+$/),
+          product: z.object({ id: z.string().regex(/^gid:\/\/shopify\/Product\/\d+$/) }).nullable(),
+          variant: z.object({ id: z.string().regex(/^gid:\/\/shopify\/ProductVariant\/\d+$/) }).nullable(),
+          quantity: z.number().int().positive().max(10_000),
+          originalUnitPriceSet: z.object({
+            shopMoney: z.object({ amount: z.string(), currencyCode: z.string().length(3) }),
+          }),
+          customAttributes: z.array(z.object({
+            key: z.string().max(255),
+            value: z.string().nullable(),
+          })),
+        })).max(500),
+      }),
+    }).nullable(),
+  }),
+  errors: z.array(z.object({ message: z.string() })).optional(),
+});
+
 const PRODUCT_FRAGMENT = `
   fragment CoordinateStudioProduct on Product {
     id title handle description status vendor productType updatedAt
@@ -274,6 +317,90 @@ async function graphql(shopDomain: string, accessToken: string, query: string, v
     throw new ShopifyProviderError("SHOPIFY_RESPONSE_INVALID");
   }
   return parsed.data.data;
+}
+
+function numericShopifyId(gid: string) {
+  const id = gid.split("/").at(-1);
+  if (!id || !/^\d+$/.test(id)) throw new ShopifyProviderError("SHOPIFY_RESPONSE_INVALID");
+  return id;
+}
+
+export async function getShopifyPaidOrder(input: {
+  shopDomain: string;
+  accessToken: string;
+  orderId: string;
+}): Promise<NormalizedShopifyPaidOrder> {
+  const orderId = z.string().regex(/^gid:\/\/shopify\/Order\/\d+$/).parse(input.orderId);
+  const response = await fetch(`https://${input.shopDomain}/admin/api/${getServerEnv().SHOPIFY_API_VERSION}/graphql.json`, {
+    method: "POST",
+    headers: {
+      accept: "application/json",
+      "content-type": "application/json",
+      "x-shopify-access-token": input.accessToken,
+    },
+    body: JSON.stringify({
+      query: `
+        query CoordinateStudioPaidOrderRecovery($id: ID!) {
+          order(id: $id) {
+            id
+            name
+            currencyCode
+            currentSubtotalPriceSet { shopMoney { amount currencyCode } }
+            currentTotalPriceSet { shopMoney { amount currencyCode } }
+            displayFinancialStatus
+            processedAt
+            lineItems(first: 100) {
+              nodes {
+                id
+                product { id }
+                variant { id }
+                quantity
+                originalUnitPriceSet { shopMoney { amount currencyCode } }
+                customAttributes { key value }
+              }
+            }
+          }
+        }
+      `,
+      variables: { id: orderId },
+    }),
+    signal: AbortSignal.timeout(20_000),
+  }).catch(() => null);
+  if (!response) throw new ShopifyProviderError("SHOPIFY_API_UNAVAILABLE");
+  if (!response.ok) {
+    throw new ShopifyProviderError(
+      response.status === 401 || response.status === 403
+        ? "SHOPIFY_API_REJECTED"
+        : "SHOPIFY_API_UNAVAILABLE",
+    );
+  }
+  const parsed = shopifyPaidOrderResponseSchema.safeParse(await response.json().catch(() => null));
+  if (!parsed.success || parsed.data.errors?.length || !parsed.data.data.order) {
+    throw new ShopifyProviderError("SHOPIFY_RESPONSE_INVALID");
+  }
+  const order = parsed.data.data.order;
+  return normalizeShopifyPaidOrder({
+    id: numericShopifyId(order.id),
+    admin_graphql_api_id: order.id,
+    name: order.name,
+    currency: order.currencyCode,
+    current_subtotal_price: order.currentSubtotalPriceSet.shopMoney.amount,
+    current_total_price: order.currentTotalPriceSet.shopMoney.amount,
+    financial_status: order.displayFinancialStatus.toLowerCase(),
+    processed_at: order.processedAt,
+    line_items: order.lineItems.nodes.map((line) => ({
+      id: numericShopifyId(line.id),
+      admin_graphql_api_id: line.id,
+      product_id: line.product ? numericShopifyId(line.product.id) : null,
+      variant_id: line.variant ? numericShopifyId(line.variant.id) : null,
+      quantity: line.quantity,
+      price: line.originalUnitPriceSet.shopMoney.amount,
+      properties: line.customAttributes.map((attribute) => ({
+        name: attribute.key,
+        value: attribute.value,
+      })),
+    })),
+  });
 }
 
 export async function listShopifyProducts(input: { shopDomain: string; accessToken: string; after?: string | null; search?: string }) {

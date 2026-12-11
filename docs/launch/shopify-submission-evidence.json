@@ -1,0 +1,131 @@
+{
+  "updatedAt": "2026-09-04",
+  "releaseCandidate": {
+    "stagingDeploymentId": "dpl_BNZmK95rzeGA7qhhWsr3njBiZH2L",
+    "stagingSourceSha256": "31fbacf244a8e4caf873801441741f5829edb43413de1a51ea88d37d95eb8099",
+    "productionDeploymentId": "dpl_7bptxs7B79xm2rvNBy4AnaDPaECF",
+    "productionSourceSha256": "31fbacf244a8e4caf873801441741f5829edb43413de1a51ea88d37d95eb8099"
+  },
+  "gates": [
+    {
+      "id": "automated_common_error_checks",
+      "phase": "pre_submission",
+      "status": "passed",
+      "ownerExternal": true,
+      "evidenceRef": "docs/launch/SHOPIFY_SUBMISSION_BLOCKERS_2026-08-01.md#7-final-promotion-and-submission",
+      "note": "Shopify's common-error checks passed again on September 4 after releasing final app version submission-2026-09-04."
+    },
+    {
+      "id": "billing_partner_authority",
+      "phase": "pre_submission",
+      "status": "passed",
+      "ownerExternal": true,
+      "evidenceRef": "docs/launch/SHOPIFY_APP_PRICING_ACCEPTANCE.md",
+      "note": "The production worker reverified the review store's canonical Studio trial on August 12 with a current verification timestamp and no synchronization error."
+    },
+    {
+      "id": "billing_lifecycle_matrix",
+      "phase": "launch_hardening",
+      "status": "pending",
+      "ownerExternal": true,
+      "evidenceRef": "docs/launch/SHOPIFY_APP_PRICING_ACCEPTANCE.md",
+      "note": "Plan switching works; cycle-end cancellation, frozen or past-due behavior, denial, and recovery remain."
+    },
+    {
+      "id": "billable_app_event",
+      "phase": "pre_submission",
+      "status": "passed",
+      "ownerExternal": true,
+      "evidenceRef": "docs/launch/SHOPIFY_APP_PRICING_ACCEPTANCE.md",
+      "note": "After the public Studio trial ended, one committed bracelet SVG export produced a successful production_ready_export App Billing Event in Shopify Dev Dashboard and the embedded meter advanced from 0 to 1 of 300."
+    },
+    {
+      "id": "compliance_endpoint_acceptance",
+      "phase": "pre_submission",
+      "status": "passed",
+      "ownerExternal": false,
+      "evidenceRef": "docs/launch/STAGING_ENVIRONMENT.md",
+      "note": "The active configuration, common-error checks, and all three official CLI sample topics pass without broadening shop mismatch handling."
+    },
+    {
+      "id": "exact_candidate_production_promotion",
+      "phase": "pre_submission",
+      "status": "passed",
+      "ownerExternal": true,
+      "evidenceRef": "docs/launch/SHOPIFY_SUBMISSION_BLOCKERS_2026-08-01.md#7-final-promotion-and-submission",
+      "note": "On September 4, separate Vercel staging and production deployments reached Ready and carried the identical deterministic 306-file deployable-source SHA-256. Staging passed all 31 strict acceptance checks and production passed all 22 public preflight checks."
+    },
+    {
+      "id": "legal_approval",
+      "phase": "launch_hardening",
+      "status": "pending",
+      "ownerExternal": true,
+      "evidenceRef": "docs/legal/SHOPIFY_APP_STORE_COUNSEL_REVIEW_PACKET.md",
+      "note": "Qualified counsel must approve the final privacy, terms, retention, and subprocessor language."
+    },
+    {
+      "id": "listing_media",
+      "phase": "pre_submission",
+      "status": "passed",
+      "ownerExternal": false,
+      "evidenceRef": "docs/launch/shopify-app-store-upload-manifest.json",
+      "note": "The icon, feature media, three unique screenshots, hashes, dimensions, and alt text are locked and uploaded."
+    },
+    {
+      "id": "monitored_support_privacy_inbox",
+      "phase": "pre_submission",
+      "status": "passed",
+      "ownerExternal": true,
+      "evidenceRef": "docs/launch/SUPPORT_PRIVACY_INBOX_RUNBOOK.md",
+      "note": "Subject-only provider filters, Shopify sender allowlisting, synthetic routing, a safe monitored reply, and a separately acknowledged backup on-call path passed on August 12; private backup-person details remain outside source control."
+    },
+    {
+      "id": "production_operations_alerts",
+      "phase": "pre_submission",
+      "status": "passed",
+      "ownerExternal": true,
+      "evidenceRef": "infrastructure/operations-alert-receiver/README.md",
+      "note": "The isolated production Worker/D1 receiver, production-only credential, 90-day retention schedule, PII-free synthetic receipt, and acknowledgement passed on August 12."
+    },
+    {
+      "id": "provider_restore_deletion_replay",
+      "phase": "launch_hardening",
+      "status": "pending",
+      "ownerExternal": true,
+      "evidenceRef": "docs/launch/DISASTER_RECOVERY_REHEARSAL_2026-08-01.md",
+      "note": "The local Postgres rehearsal passes; Supabase Restore to a New Project and deletion replay remain provider work."
+    },
+    {
+      "id": "review_product_end_to_end_replay",
+      "phase": "pre_submission",
+      "status": "passed",
+      "ownerExternal": false,
+      "evidenceRef": "docs/launch/STAGING_SUBMISSION_REHEARSAL.md",
+      "note": "Review-store bracelet order #1002 completed test checkout, tenant-bound recovery, immutable snapshot, checksum-verified private SVG, QC, and production closeout with no buyer identity or shipping data copied."
+    },
+    {
+      "id": "review_store_access_instructions",
+      "phase": "pre_submission",
+      "status": "passed",
+      "ownerExternal": true,
+      "evidenceRef": "docs/launch/SHOPIFY_REVIEWER_RUNBOOK.md",
+      "note": "The rotated storefront credential, exact review-product URL, public test location, Shopify test-checkout path, and operator steps are saved only in Shopify's protected testing-instructions field and passed a clean unlock."
+    },
+    {
+      "id": "reviewer_screencast",
+      "phase": "pre_submission",
+      "status": "passed",
+      "ownerExternal": true,
+      "evidenceRef": "docs/launch/SHOPIFY_REVIEWER_SCREENCAST_SCRIPT.md",
+      "note": "The 3:35 unlisted English reviewer walkthrough was verified, uploaded, saved in App testing information, and cleared the listing's missing-screencast issue on August 18."
+    },
+    {
+      "id": "protected_customer_data_approval",
+      "phase": "review_completion",
+      "status": "pending",
+      "ownerExternal": true,
+      "evidenceRef": "docs/launch/SHOPIFY_APP_STORE_READINESS.md",
+      "note": "The truthful Level 1 request remains draft until Shopify reviews the submitted app."
+    }
+  ]
+}

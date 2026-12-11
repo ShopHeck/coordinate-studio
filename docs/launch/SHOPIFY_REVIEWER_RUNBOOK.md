@@ -10,6 +10,8 @@ submission form. Never commit them here.
 - Distribution: Public Shopify app
 - Required channel: Online Store
 - Test store: supplied in Shopify's protected review field
+- Storefront access: the review store is password protected; provide the current
+  storefront password only in Shopify's protected testing-instructions field
 - Separate app login: none; Shopify installation and session identity provision the workspace
 - Billing: select the designated no-charge review plan through Shopify's hosted pricing page
 - Review product and storefront URL: supplied in the protected review field
@@ -31,12 +33,13 @@ submission form. Never commit them here.
    physical dimensions, safe margins, compatible templates, and approved overlay.
 5. Use the provided theme-editor link to verify the Coordinate Studio product
    block is enabled on the product template.
-6. Open the review product on the storefront. Enter the synthetic location and
+6. Open the review product on the storefront using the protected review-store
+   access instructions. Enter the synthetic location and
    personalization values provided in the secure review field, approve the
    preview, and add the real variant to cart.
 7. Complete checkout with the development-store test payment method provided by
    Shopify. Coordinate Studio does not collect or replace Shopify checkout.
-8. Return to Coordinate Studio **Orders**. The paid order appears with one
+8. Return to Coordinate Studio **Orders & production**. The paid order appears with one
    immutable personalized item and one production job.
 9. Open the job, mark it ready, generate the SVG, download it, complete quality
    control, and mark production complete.
@@ -65,3 +68,13 @@ selection, embedded App Home, product calibration, theme-block activation,
 shopper personalization, cart/checkout, paid order, SVG/QC, refund safety, and
 operations health. Blur or replace every credential, buyer detail, and private
 location. Show only shipped features and the final release candidate.
+
+Use the timestamped six-minute shot list in
+`docs/launch/SHOPIFY_APP_STORE_MEDIA_BRIEF.md`. The screencast is reviewer
+evidence, not promotional media: narrate expected behavior, show recovery paths,
+and do not edit around errors that a reviewer would encounter.
+
+Before recording or submitting, verify the protected field contains the exact
+storefront URL and current password, then test both in a fresh browser session.
+Never place the password in source control, screenshots, narration, or public
+documentation.

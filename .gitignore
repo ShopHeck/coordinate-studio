@@ -46,3 +46,7 @@ next-env.d.ts
 /work/
 /generated/
 /supabase/.temp/
+
+# Build & export artifacts
+extensions/coordinate-studio.zip
+output/

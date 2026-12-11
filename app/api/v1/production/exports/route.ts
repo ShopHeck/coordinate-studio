@@ -2,19 +2,17 @@ import { z } from "zod";
 
 import { createProductionSvgExport } from "@/lib/application/production";
 import { productionErrorResponse, productionResponseHeaders } from "@/lib/application/production-errors";
-import { getPublicCatalog } from "@/lib/db/catalog-repository";
 import { createProductionExportSchema } from "@/lib/domain/production/job";
+import { productionAccessErrorResponse, resolveProductionActor } from "@/lib/security/production-access";
 import {
   enforceRequestRateLimit,
   requestRateLimitErrorResponse,
   requestRateLimitPolicies,
 } from "@/lib/security/request-rate-limit";
-import { resolveStaffActor } from "@/lib/security/staff-access";
 
 export async function POST(request: Request) {
   try {
-    const catalog = await getPublicCatalog();
-    const actor = await resolveStaffActor(catalog.tenant.id, "export:generate");
+    const actor = await resolveProductionActor(request, "export:generate");
     await enforceRequestRateLimit({
       policy: requestRateLimitPolicies.productionExport,
       subject: `tenant:${actor.tenantId}`,
@@ -38,6 +36,8 @@ export async function POST(request: Request) {
       },
     }, { status: 201, headers: productionResponseHeaders });
   } catch (error) {
+    const accessResponse = productionAccessErrorResponse(error, productionResponseHeaders);
+    if (accessResponse) return accessResponse;
     const rateLimitResponse = requestRateLimitErrorResponse(error, productionResponseHeaders);
     if (rateLimitResponse) return rateLimitResponse;
     if (error instanceof z.ZodError) {

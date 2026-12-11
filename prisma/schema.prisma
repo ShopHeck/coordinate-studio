@@ -177,6 +177,7 @@ enum ShopifyUsageEventStatus {
   DELIVERED
   RETRY_WAIT
   DEAD_LETTER
+  VOIDED
 }
 
 enum StorefrontProvider {

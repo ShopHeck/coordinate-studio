@@ -59,7 +59,7 @@ describe("Shopify session token verification", () => {
       clientId,
       clientSecret: "wrong-shared-secret",
       now,
-    })).rejects.toMatchObject({ code: "SHOPIFY_SESSION_TOKEN_INVALID" });
+    })).rejects.toMatchObject({ code: "SHOPIFY_SESSION_TOKEN_INVALID", reason: "SIGNATURE" });
   });
 
   it("rejects tokens issued to another app or shop-shaped issuer", async () => {
@@ -68,13 +68,13 @@ describe("Shopify session token verification", () => {
       clientId,
       clientSecret,
       now,
-    })).rejects.toMatchObject({ code: "SHOPIFY_SESSION_TOKEN_INVALID" });
+    })).rejects.toMatchObject({ code: "SHOPIFY_SESSION_TOKEN_INVALID", reason: "AUDIENCE" });
     await expect(verifyShopifySessionToken({
       token: await token({ iss: "https://another-shop.myshopify.com/admin" }),
       clientId,
       clientSecret,
       now,
-    })).rejects.toMatchObject({ code: "SHOPIFY_SESSION_TOKEN_INVALID" });
+    })).rejects.toMatchObject({ code: "SHOPIFY_SESSION_TOKEN_INVALID", reason: "ISSUER" });
   });
 
   it("rejects expired or implausibly long-lived session tokens", async () => {
@@ -84,13 +84,25 @@ describe("Shopify session token verification", () => {
       clientId,
       clientSecret,
       now,
-    })).rejects.toMatchObject({ code: "SHOPIFY_SESSION_TOKEN_EXPIRED" });
+    })).rejects.toMatchObject({ code: "SHOPIFY_SESSION_TOKEN_EXPIRED", reason: "EXPIRED" });
     await expect(verifyShopifySessionToken({
       token: await token({ exp: nowSeconds + 3600 }),
       clientId,
       clientSecret,
       now,
-    })).rejects.toMatchObject({ code: "SHOPIFY_SESSION_TOKEN_INVALID" });
+    })).rejects.toMatchObject({ code: "SHOPIFY_SESSION_TOKEN_INVALID", reason: "LIFETIME" });
+  });
+
+  it("uses fixed diagnostic labels without including rejected claims", async () => {
+    await expect(verifyShopifySessionToken({
+      token: await token({ sub: null }), clientId, clientSecret, now,
+    })).rejects.toMatchObject({ code: "SHOPIFY_SESSION_TOKEN_INVALID", reason: "CLAIMS" });
+    await expect(verifyShopifySessionToken({
+      token: await token({ dest: "https://memory-gifts.myshopify.com/invalid" }), clientId, clientSecret, now,
+    })).rejects.toMatchObject({ code: "SHOPIFY_SESSION_TOKEN_INVALID", reason: "DESTINATION" });
+    await expect(verifyShopifySessionToken({
+      token: await token({ nbf: Math.floor(now.getTime() / 1000) + 10 }), clientId, clientSecret, now,
+    })).rejects.toMatchObject({ code: "SHOPIFY_SESSION_TOKEN_INVALID", reason: "NOT_YET_VALID" });
   });
 
   it("accepts only a strict Bearer JWT authorization header", async () => {

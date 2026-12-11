@@ -1,11 +1,16 @@
 import { DurableJobStatus, PrivacyRequestStatus, ShopifyAppSubscriptionStatus, ShopifyUsageEventStatus } from "@prisma/client";
 
+import submissionManifest from "@/docs/launch/shopify-submission-evidence.json";
 import { getServerEnv } from "@/lib/config/env";
 import { withPrismaRead } from "@/lib/db/client";
 import {
   evaluateStagingPreflight,
   stagingPreflightInputSchema,
 } from "@/lib/domain/operations/staging-preflight";
+import {
+  evaluateShopifySubmissionEvidence,
+  type ShopifySubmissionEvidence,
+} from "@/lib/domain/operations/shopify-submission";
 
 const strict = process.argv.includes("--strict");
 const env = getServerEnv();
@@ -14,6 +19,7 @@ if (!env.NEXT_PUBLIC_APP_URL || !env.NEXT_PUBLIC_APP_URL.includes("staging")) {
   throw new Error("STAGING_PREFLIGHT_REQUIRES_STAGING_ORIGIN");
 }
 const origin = new URL(env.NEXT_PUBLIC_APP_URL).origin;
+const publicSiteOrigin = "https://studio.ourcoordinates.com";
 
 async function status(path: string) {
   const response = await fetch(new URL(path, origin), {
@@ -24,12 +30,25 @@ async function status(path: string) {
   return response.status;
 }
 
+async function publicDocument(path: string) {
+  const response = await fetch(new URL(path, origin), {
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
+  });
+  return { status: response.status, body: await response.text() };
+}
+
 const [
   healthResponse,
   privacyStatus,
   termsStatus,
   supportStatus,
   deletionStatus,
+  faqDocument,
+  shopifySetupDocument,
+  changelogDocument,
+  robotsDocument,
+  sitemapDocument,
   anonymousPrivacyWorker,
   anonymousBillingWorker,
   database,
@@ -39,6 +58,11 @@ const [
   status("/terms"),
   status("/support"),
   status("/data-deletion"),
+  publicDocument("/faq"),
+  publicDocument("/merchant-setup"),
+  publicDocument("/changelog"),
+  publicDocument("/robots.txt"),
+  publicDocument("/sitemap.xml"),
   status("/api/internal/workers/privacy"),
   status("/api/internal/workers/shopify-billing"),
   withPrismaRead(async (prisma) => {
@@ -119,6 +143,20 @@ const input = stagingPreflightInputSchema.parse({
     terms: termsStatus === 200,
     support: supportStatus === 200,
     dataDeletion: deletionStatus === 200,
+    faq: faqDocument.status === 200
+      && faqDocument.body.includes("FAQPage")
+      && faqDocument.body.includes("Does Coordinate Studio replace Shopify checkout"),
+    shopifySetup: shopifySetupDocument.status === 200
+      && shopifySetupDocument.body.includes("From product import to an operator-reviewed engraving file"),
+    changelog: changelogDocument.status === 200
+      && changelogDocument.body.includes("Shopify App Store launch candidate"),
+    robots: robotsDocument.status === 200
+      && robotsDocument.body.includes("Disallow: /dashboard/")
+      && robotsDocument.body.includes(`${publicSiteOrigin}/sitemap.xml`),
+    sitemap: sitemapDocument.status === 200
+      && sitemapDocument.body.includes(`${publicSiteOrigin}/faq`)
+      && sitemapDocument.body.includes(`${publicSiteOrigin}/merchant-setup`)
+      && sitemapDocument.body.includes(`${publicSiteOrigin}/changelog`),
     privacyWorkerRejectsAnonymous: anonymousPrivacyWorker === 401,
     billingWorkerRejectsAnonymous: anonymousBillingWorker === 401,
   },
@@ -136,5 +174,13 @@ const input = stagingPreflightInputSchema.parse({
   database,
 });
 const result = evaluateStagingPreflight(input, strict);
-console.log(JSON.stringify({ origin, ...result }, null, 2));
+const submissionEvidence = evaluateShopifySubmissionEvidence(
+  submissionManifest as ShopifySubmissionEvidence,
+);
+console.log(JSON.stringify({
+  origin,
+  ...result,
+  preSubmissionEvidenceStillRequired: submissionEvidence.preSubmissionBlockers.map(({ id }) => id),
+  reviewCompletionEvidenceStillRequired: submissionEvidence.reviewCompletionBlockers.map(({ id }) => id),
+}, null, 2));
 if (!result.passed) process.exitCode = 1;

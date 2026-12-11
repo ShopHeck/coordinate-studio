@@ -29,6 +29,7 @@ export const requestRateLimitPolicies = {
   shopifyInstall: { scope: "shopify-install", limit: 20, windowMs: 10 * 60_000 },
   storefrontSession: { scope: "shopify-storefront-session", limit: 30, windowMs: 60_000 },
   storefrontPlaceSearch: { scope: "shopify-storefront-place-search", limit: 30, windowMs: 60_000 },
+  storefrontMapTile: { scope: "shopify-storefront-map", limit: 180, windowMs: 60_000 },
   storefrontPreview: { scope: "shopify-storefront-preview", limit: 120, windowMs: 60_000 },
   storefrontApproval: { scope: "shopify-storefront-approval", limit: 20, windowMs: 60_000 },
   storefrontImport: { scope: "shopify-storefront-import", limit: 10, windowMs: 5 * 60_000 },
@@ -44,6 +45,7 @@ export const requestRateLimitPolicies = {
   shopifyComplianceWebhook: { scope: "shopify-compliance-webhook", limit: 60, windowMs: 60_000 },
   shopifyBillingRead: { scope: "shopify-billing-read", limit: 120, windowMs: 60_000 },
   shopifyBillingSync: { scope: "shopify-billing-sync", limit: 10, windowMs: 10 * 60_000 },
+  shopifyPaidOrderRecovery: { scope: "shopify-paid-order-recovery", limit: 10, windowMs: 10 * 60_000 },
 } satisfies Record<string, RequestRateLimitPolicy>;
 
 export class RequestRateLimitError extends Error {

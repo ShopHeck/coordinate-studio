@@ -1,5 +1,8 @@
 # Shopify external launch handoff — July 29, 2026
 
+> Historical handoff. Use `SHOPIFY_APP_STORE_READINESS.md` and
+> `STAGING_SUBMISSION_REHEARSAL.md` for the current August 1 launch position.
+
 ## Current outcome
 
 Coordinate Studio now has a Partner-owned public Shopify app, a permanent

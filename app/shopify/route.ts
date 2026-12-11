@@ -17,6 +17,12 @@ function documentHtml({ clientId, configured, embeddedLaunch }: { clientId?: str
     ? `<meta name="shopify-api-key" content="${escapeHtmlAttribute(clientId)}">
     <script src="${APP_BRIDGE_URL}"></script>`
     : "";
+  const appNavigation = clientId && embeddedLaunch
+    ? `<s-app-nav>
+      <s-link href="#shopify-products">Products</s-link>
+      <s-link href="#shopify-production">Orders &amp; production</s-link>
+    </s-app-nav>`
+    : "";
 
   return `<!doctype html>
 <html lang="en">
@@ -30,6 +36,7 @@ function documentHtml({ clientId, configured, embeddedLaunch }: { clientId?: str
     <link rel="stylesheet" href="/shopify-app.css">
   </head>
   <body>
+    ${appNavigation}
     <main class="shopify-app-home" data-shopify-app data-configured="${configured ? "true" : "false"}" data-embedded-launch="${embeddedLaunch ? "true" : "false"}">
       <header class="shopify-app-header">
         <div class="shopify-app-brand"><span>CS</span><strong>Coordinate Studio</strong></div>
@@ -54,7 +61,13 @@ function documentHtml({ clientId, configured, embeddedLaunch }: { clientId?: str
         </section>
 
         <section data-state="ready" hidden>
-          <div class="shopify-app-intro">
+          <nav class="shopify-workspace-nav" aria-label="Coordinate Studio workspace">
+            <a href="#shopify-home">Overview</a>
+            <a href="#shopify-products">Products</a>
+            <a href="#shopify-production">Orders & production</a>
+          </nav>
+
+          <div class="shopify-app-intro" id="shopify-home">
             <div>
               <p class="eyebrow">Shopify product studio</p>
               <h1><span data-shop-name></span> is securely connected.</h1>
@@ -73,11 +86,12 @@ function documentHtml({ clientId, configured, embeddedLaunch }: { clientId?: str
           <section class="shopify-billing" aria-labelledby="shopify-billing-title">
             <div>
               <p class="eyebrow">Plan and usage</p>
-              <h2 id="shopify-billing-title">Shopify-managed billing</h2>
+              <h2 id="shopify-billing-title"><span id="shopify-billing">Shopify-managed billing</span></h2>
               <p data-billing-message>Loading verified subscription state…</p>
             </div>
             <div class="shopify-billing-metrics">
               <article><small>Current plan</small><strong data-billing-plan>Checking…</strong><span data-billing-status></span></article>
+              <article><small>Published products</small><strong data-billing-products>—</strong><span data-billing-products-remaining></span></article>
               <article><small>Production exports</small><strong data-billing-usage>—</strong><span data-billing-overage></span></article>
             </div>
             <div class="shopify-billing-actions">
@@ -101,18 +115,15 @@ function documentHtml({ clientId, configured, embeddedLaunch }: { clientId?: str
           <section class="shopify-onboarding" aria-labelledby="shopify-onboarding-title">
             <div>
               <p class="eyebrow">Launch path</p>
-              <h2 id="shopify-onboarding-title">From store connection to production-ready engraving</h2>
+              <h2 id="shopify-onboarding-title">Set up your first personalized product</h2>
+              <p data-onboarding-summary role="status">Checking your saved setup progress…</p>
+              <p><a class="shopify-theme-link" href="/merchant-setup" target="_blank" rel="noopener">Step-by-step setup guide</a> · <a class="shopify-theme-link" href="/support" target="_blank" rel="noopener">Get setup help</a></p>
             </div>
-            <ol>
-              <li class="is-complete"><span aria-hidden="true">✓</span><div><small>Complete</small><strong>Secure Shopify workspace</strong><p>Session authentication, tenant ownership, and encrypted offline access are established automatically.</p></div></li>
-              <li class="is-current"><span aria-hidden="true">2</span><div><small>Current</small><strong>Select products</strong><p>Choose only the Shopify products and variants that support personalization.</p></div></li>
-              <li class="is-current"><span aria-hidden="true">3</span><div><small>Current</small><strong>Calibrate exact previews</strong><p>Define each engravable area against the original product photography and approve the render.</p></div></li>
-              <li class="is-current"><span aria-hidden="true">4</span><div><small>Current</small><strong>Enable the product-page designer</strong><p>Add the responsive app block to the product template, then test one approved design through Shopify cart.</p><a class="shopify-theme-link" data-theme-editor-link href="#" target="_top">Open theme editor</a></div></li>
-              <li><span aria-hidden="true">5</span><div><small>Production</small><strong>Generate the paid-order job</strong><p>Freeze the approved design and prepare an operator-reviewed engraving file after verified payment.</p></div></li>
-            </ol>
+            <ol data-onboarding-steps></ol>
+            <a class="shopify-theme-link" data-theme-editor-link href="#" target="_top">Open theme editor</a>
           </section>
 
-          <section class="shopify-product-studio" aria-labelledby="shopify-product-studio-title">
+          <section class="shopify-product-studio" id="shopify-products" aria-labelledby="shopify-product-studio-title">
             <header>
               <div>
                 <p class="eyebrow">Product setup</p>
@@ -137,6 +148,24 @@ function documentHtml({ clientId, configured, embeddedLaunch }: { clientId?: str
             </div>
 
             <div class="shopify-calibration-workspace" data-calibration-workspace></div>
+          </section>
+
+          <section class="shopify-production-workspace" id="shopify-production" aria-labelledby="shopify-production-title">
+            <header>
+              <div>
+                <p class="eyebrow">Paid orders</p>
+                <h2 id="shopify-production-title">Review, export, and complete production.</h2>
+                <p>Only Shopify-paid designs appear here. Every job keeps its customer-approved snapshot, explicit status history, private SVG versions, and quality-control result.</p>
+              </div>
+              <div class="shopify-production-summary">
+                <span data-production-count>Loading production queue…</span>
+                <button class="shopify-button" type="button" data-batch-prepare-export hidden>Prepare &amp; export queued jobs</button>
+                <button class="shopify-button" type="button" data-batch-download-svgs hidden>Download ready SVGs (.zip)</button>
+                <button class="shopify-button is-secondary" type="button" data-refresh-production>Refresh queue</button>
+              </div>
+            </header>
+            <p class="shopify-production-message" data-production-message hidden></p>
+            <div class="shopify-production-list" data-production-list aria-live="polite"></div>
           </section>
         </section>
       </section>

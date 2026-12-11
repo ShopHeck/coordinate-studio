@@ -38,19 +38,20 @@
 | `POST /api/v1/checkout-sessions` | Owner | Prepare immutable order/payment and create/reuse Stripe Checkout | Implemented; UUID idempotency key required |
 | `POST /api/v1/checkout-sessions/cancel` | Owner | Expire provider session and recover cart | Implemented; order/payment become cancelled/failed |
 | `GET /api/v1/orders/:orderId` | Guest/account owner | Poll verified order/payment state | Implemented; inaccessible IDs return 404 |
-| `GET /api/v1/production/jobs` | Active tenant staff with `production:read` | Tenant production queue | Implemented; server-derived tenant and capability |
-| `GET /api/v1/production/jobs/:jobId` | Active tenant staff with `production:read` | Immutable order/job review | Implemented; inaccessible IDs return 404 |
-| `PATCH /api/v1/production/jobs/:jobId/status` | Active tenant staff with `production:manage` | Expected-version state transition | Implemented; state machine is server authority |
-| `POST /api/v1/production/jobs/:jobId/qc` | Active tenant staff with `production:manage` | Required QC pass/fail | Implemented; pass requires every check |
-| `GET /api/v1/production/orders/:orderId` | Active tenant staff with `order:read` | Paid order, snapshots, jobs, and audit | Implemented; tenant scoped |
-| `POST /api/v1/production/exports` | Active tenant staff with `export:generate` | Generate/store versioned SVG from job snapshot | Implemented; job ID/version/idempotency only |
-| `GET /api/v1/production/files/:fileId/download` | Active tenant staff with `export:generate` + tenant/operator limit | Authorized private file delivery | Implemented; checksum/size verified and audited; 30 downloads/minute |
+| `GET /api/v1/production/jobs` | Active tenant staff; Shopify App Bridge or Supabase session; `production:read` | Tenant production queue | Implemented; embedded Shopify review path and first-party dashboard share the server-derived tenant/capability boundary |
+| `GET /api/v1/production/jobs/:jobId` | Active tenant staff; App Bridge or Supabase; `production:read` | Immutable order/job review | Implemented; inaccessible IDs return 404 |
+| `PATCH /api/v1/production/jobs/:jobId/status` | Active tenant staff; App Bridge or Supabase; `production:manage` | Expected-version state transition | Implemented; state machine is server authority |
+| `POST /api/v1/production/jobs/:jobId/qc` | Active tenant staff; App Bridge or Supabase; `production:manage` | Required QC pass/fail | Implemented; pass requires every check |
+| `GET /api/v1/production/orders/:orderId` | Active tenant staff; App Bridge or Supabase; `order:read` | Paid order, snapshots, jobs, and audit | Implemented; tenant scoped |
+| `POST /api/v1/production/exports` | Active tenant staff; App Bridge or Supabase; `export:generate` | Generate/store versioned SVG from job snapshot | Implemented; job ID/version/idempotency only |
+| `GET /api/v1/production/files/:fileId/download` | Active tenant staff; App Bridge or Supabase; `export:generate` + tenant/operator limit | Authorized private file delivery | Implemented; App Bridge download uses a fresh session token; checksum/size verified and audited; 30 downloads/minute |
 | `POST /api/v1/storefront/shopify/connect` | No installation authority | Reject legacy manual initiation with `SHOPIFY_INSTALL_FROM_SHOPIFY_REQUIRED` | Retired for App Store compliance |
 | `GET /api/v1/storefront/shopify/install` | Legacy bookmark only | Redirect to non-authoritative App Home; accepts no shop/tenant authority | Retired for App Store compliance |
 | `GET /api/v1/storefront/shopify/callback` | Legacy bookmark only | Redirect to non-authoritative App Home; performs no token exchange | Retired for App Store compliance |
 | `POST /api/v1/shopify/session/bootstrap` | Shopify App Bridge session token | Verify Shopify user/shop, exchange minimum token, resolve tenant/owner/connection without browser tenant input | Shopify 7 development-accepted: bootstrap/reload, uninstall/reinstall, fresh credential, and two-store isolation pass |
-| `GET /api/v1/shopify/billing` | Shopify App Bridge session token | Return the tenant-scoped cached Partner API subscription projection, server-owned entitlements, and committed export usage | Development-accepted; no provider mutation |
+| `GET /api/v1/shopify/billing` | Shopify App Bridge session token | Return the tenant-scoped cached Partner API subscription projection, published-product allowance, and committed export usage | Development-accepted; no provider mutation |
 | `POST /api/v1/shopify/billing` | Shopify App Bridge session token | Resolve the trusted shop/tenant, query `activeSubscription` through the Partner API, reject unknown or mismatched plan/shop state, and persist only an allowlisted projection | Development-accepted; Partner API client and real plan acceptance remain external |
+| `POST /api/v1/shopify/orders/reconcile` | Shopify App Bridge session token + `production:manage` | Retry the latest failed paid-order event by refetching Shopify-authoritative fields; the verified shop and server-derived tenant must match | Implemented; idempotent event/order keys and explicit operator refresh prevent duplicate jobs |
 | `POST /api/shopify/storefront/session` | Fresh verified Shopify app-proxy signature | Resolve the permanent shop and published Shopify product/variant links; create a short-lived opaque design session | Shopify 9 implemented |
 | `POST /api/shopify/storefront/places` | Verified app proxy + design-session token | Search Mapbox only after the shop/product/variant-bound session is reauthorized | Shopify 9 implemented |
 | `POST /api/shopify/storefront/preview` | Verified app proxy + design-session token | Recompute template geometry against the currently approved immutable media/profile | Shopify 9 implemented |
@@ -84,11 +85,20 @@ missing-object delete.
 
 ## Request rate limiting
 
+### Merchant activation release (September 15, 2026)
+
+`GET /api/v1/shopify/onboarding` requires a verified App Bridge session and `catalog:manage`. Both tenant and connection come from server authentication, never query parameters. It returns only step labels/statuses and aggregate progress derived from stored product calibration, publication, verified plan state, and ready paid-order SVGs. It uses the billing-read rate-limit policy and private/no-store headers. It neither reads theme configuration nor marks theme placement complete; this remains a manual storefront check. Progress is presentation, not authorization, and is refreshed after product, plan, and production operations.
+
+Billing views now include `verification: { allowed, needsRefresh, reason }`. Cached authority expires after 15 minutes and at known trial/cycle boundaries. App Home refreshes a stale view through the existing authenticated POST. In `enforce` mode, every publish/export mutation rechecks the existing canonical Partner API operation. Provider errors fail closed with a retryable 503, absent authority returns 402, and plan ceilings return 409. Scheduled cancellation retains the still-valid cycle; redirects and pending plan changes never grant authority.
+
+Product publication enforces billing in the application service for both staff-cookie and Shopify-session callers. It derives the billing connection from the product's tenant-owned active link, and rechecks the product ceiling in the serializable publication transaction. Unpublishing remains available without billing approval. No route, permission, scope, pricing, or schema migration is needed to enable these checks. Production `enforce` remains a separate release gate; the default is still `observe` until live lifecycle acceptance.
+
 The development-accepted limiter covers Shopify storefront
 session/search/preview/approval calls, direct guest/user design create/read/write/approve,
 direct Mapbox lookup, tenant-scoped catalog imports, production exports and
 private production downloads, verified-shop lifecycle/compliance webhooks, and
-embedded billing reads/synchronization. Counters are atomically incremented in
+embedded billing reads/synchronization, and operator-initiated paid-order
+reconciliation. Counters are atomically incremented in
 `RequestRateLimitBucket`; the table has RLS enabled and no direct `anon` or
 `authenticated` privileges. Exceeded requests return `429` with `Retry-After`
 and bounded rate metadata. Limiter persistence failures return `503` rather
@@ -98,7 +108,7 @@ expired buckets so hashed operational subjects do not accumulate indefinitely.
 Production still needs provider-edge firewall rules and hosted load/failure
 acceptance; application rate limits are not a DDoS service.
 
-Production endpoints fail closed when Supabase identity or active tenant membership is absent. No endpoint accepts tenant, staff role, order status, production status, price, approved snapshot, SVG content, storage path, checksum, or byte size as authoritative browser input.
+Production endpoints fail closed when neither a verified App Bridge identity nor a verified Supabase identity with active tenant membership is present. No endpoint accepts tenant, staff role, order status, production status, price, approved snapshot, SVG content, storage path, checksum, or byte size as authoritative browser input.
 
 Shopify app-proxy routes are mounted at the storefront path `/apps/coordinate-studio/*`. Shopify signs the decoded, grouped, sorted query parameters with the shared app secret; the server verifies that signature and a five-minute freshness window before using the permanent `shop` domain. The POST body never supplies shop or tenant authority. Every later request also presents the short-lived random session token in the JSON body because app proxies strip cookies.
 
@@ -203,3 +213,5 @@ Interfaces live with the application/domain consumer; Stripe/Mapbox/Supabase imp
 ## Logging and analytics
 
 Allowed: request ID, route, method, status, latency, tenant ID, actor ID, aggregate opaque ID, provider event type/ID, error code. Forbidden: raw address/coordinates, email/phone, guest tokens, cookies, authorization headers, webhook secret/signature, full provider payload, canvas text, SVG bytes.
+
+Embedded session-bootstrap rejection logs contain only a fixed error code and a low-cardinality verification category (format, header, claims, signature, audience, destination, issuer, expiry, future time, or lifetime). No claim value, token, secret, request URL, or authorization header is logged. The public 401 response retains only the existing generic code; diagnostic categories are server-only and do not change the checks or accepted token format.

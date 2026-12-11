@@ -79,8 +79,9 @@ export function storefrontMediaConfigured() {
   return Boolean(env.NEXT_PUBLIC_SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY);
 }
 
-async function ensureBucket() {
-  const supabase = serviceClient();
+let bucketReady = false;
+
+async function ensureBucket(supabase: ReturnType<typeof serviceClient>) {
   const { error } = await supabase.storage.createBucket(STOREFRONT_MEDIA_BUCKET, {
     public: true,
     fileSizeLimit: MAX_IMAGE_BYTES,
@@ -89,11 +90,46 @@ async function ensureBucket() {
   if (error && !error.message.toLowerCase().includes("already exists")) {
     throw new StorefrontMediaError("STOREFRONT_MEDIA_UNAVAILABLE");
   }
-  return supabase;
+  bucketReady = true;
 }
 
 function safeSegment(value: string) {
   return value.replace(/[^a-zA-Z0-9_-]/g, "-").slice(-96);
+}
+
+async function uploadVerifiedStorefrontImage(input: {
+  tenantId: string;
+  connectionId: string;
+  externalMediaId: string;
+  bytes: Uint8Array;
+  contentType: string;
+  extension: string;
+}) {
+  const checksum = await sha256Hex(input.bytes);
+  const storagePath = `${input.tenantId}/${input.connectionId}/${safeSegment(input.externalMediaId)}/${checksum}.${input.extension}`;
+  const supabase = serviceClient();
+  const upload = () => supabase.storage.from(STOREFRONT_MEDIA_BUCKET).upload(storagePath, input.bytes, {
+    cacheControl: "31536000, immutable",
+    contentType: input.contentType,
+    upsert: false,
+  });
+  let { error } = await upload();
+  if (error && !bucketReady && error.message.toLowerCase().includes("not found")) {
+    await ensureBucket(supabase);
+    ({ error } = await upload());
+  }
+  if (error && !error.message.toLowerCase().includes("already exists")) {
+    throw new StorefrontMediaError("STOREFRONT_MEDIA_UNAVAILABLE");
+  }
+  bucketReady = true;
+  const { data } = supabase.storage.from(STOREFRONT_MEDIA_BUCKET).getPublicUrl(storagePath);
+  return {
+    storagePath,
+    publicUrl: data.publicUrl,
+    checksum,
+    contentType: input.contentType,
+    byteSize: input.bytes.byteLength,
+  };
 }
 
 export async function mirrorShopifyProductImage(input: {
@@ -114,17 +150,34 @@ export async function mirrorShopifyProductImage(input: {
   const bytes = new Uint8Array(await response.arrayBuffer());
   if (bytes.byteLength > MAX_IMAGE_BYTES) throw new StorefrontMediaError("STOREFRONT_MEDIA_TOO_LARGE");
   if (detectedImageType(bytes) !== contentType) throw new StorefrontMediaError("STOREFRONT_MEDIA_UNSUPPORTED_TYPE");
-  const checksum = await sha256Hex(bytes);
-  const storagePath = `${input.tenantId}/${input.connectionId}/${safeSegment(input.externalMediaId)}/${checksum}.${extension}`;
-  const supabase = await ensureBucket();
-  const { error } = await supabase.storage.from(STOREFRONT_MEDIA_BUCKET).upload(storagePath, bytes, {
-    cacheControl: "31536000, immutable",
+  return uploadVerifiedStorefrontImage({
+    tenantId: input.tenantId,
+    connectionId: input.connectionId,
+    externalMediaId: input.externalMediaId,
+    bytes,
     contentType,
-    upsert: false,
+    extension,
   });
-  if (error && !error.message.toLowerCase().includes("already exists")) {
-    throw new StorefrontMediaError("STOREFRONT_MEDIA_UNAVAILABLE");
-  }
-  const { data } = supabase.storage.from(STOREFRONT_MEDIA_BUCKET).getPublicUrl(storagePath);
-  return { storagePath, publicUrl: data.publicUrl, checksum, contentType, byteSize: bytes.byteLength };
+}
+
+export async function uploadCustomStorefrontImage(input: {
+  tenantId: string;
+  connectionId: string;
+  externalMediaId: string;
+  bytes: Uint8Array;
+}) {
+  if (!storefrontMediaConfigured()) throw new StorefrontMediaError("STOREFRONT_MEDIA_NOT_CONFIGURED");
+  if (input.bytes.byteLength === 0) throw new StorefrontMediaError("STOREFRONT_MEDIA_UNSUPPORTED_TYPE");
+  if (input.bytes.byteLength > MAX_IMAGE_BYTES) throw new StorefrontMediaError("STOREFRONT_MEDIA_TOO_LARGE");
+  const contentType = detectedImageType(input.bytes);
+  const extension = contentType ? allowedTypes.get(contentType) : undefined;
+  if (!contentType || !extension) throw new StorefrontMediaError("STOREFRONT_MEDIA_UNSUPPORTED_TYPE");
+  return uploadVerifiedStorefrontImage({
+    tenantId: input.tenantId,
+    connectionId: input.connectionId,
+    externalMediaId: input.externalMediaId,
+    bytes: input.bytes,
+    contentType,
+    extension,
+  });
 }

@@ -9,6 +9,7 @@ import {
   extractShopifyBearerToken,
   verifyShopifySessionToken,
 } from "@/lib/security/shopify-session-token";
+import { shopifyInboundClientSecrets } from "@/lib/security/shopify-client-secrets";
 import { roleCan, type TenantRole } from "@/lib/security/tenant-access";
 
 export class ShopifyEmbeddedAccessError extends Error {
@@ -23,11 +24,20 @@ export class ShopifyEmbeddedAccessError extends Error {
 }
 
 export async function verifyShopifyRequestSession(request: Request) {
-  return verifyShopifySessionToken({
-    token: extractShopifyBearerToken(request),
-    clientId: requireEnv("SHOPIFY_CLIENT_ID"),
-    clientSecret: requireEnv("SHOPIFY_CLIENT_SECRET"),
-  });
+  const token = extractShopifyBearerToken(request);
+  let lastError: unknown;
+  for (const clientSecret of shopifyInboundClientSecrets()) {
+    try {
+      return await verifyShopifySessionToken({
+        token,
+        clientId: requireEnv("SHOPIFY_CLIENT_ID"),
+        clientSecret,
+      });
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
 }
 
 export async function resolveShopifyEmbeddedActor(

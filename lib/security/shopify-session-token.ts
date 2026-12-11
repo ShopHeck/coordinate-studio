@@ -33,7 +33,19 @@ export class ShopifySessionTokenError extends Error {
   constructor(public readonly code:
     | "SHOPIFY_SESSION_TOKEN_MISSING"
     | "SHOPIFY_SESSION_TOKEN_INVALID"
-    | "SHOPIFY_SESSION_TOKEN_EXPIRED") {
+    | "SHOPIFY_SESSION_TOKEN_EXPIRED",
+    // Fixed, server-only diagnostic labels; never include a token or claim value.
+    public readonly reason:
+      | "FORMAT"
+      | "HEADER"
+      | "CLAIMS"
+      | "SIGNATURE"
+      | "AUDIENCE"
+      | "DESTINATION"
+      | "ISSUER"
+      | "EXPIRED"
+      | "NOT_YET_VALID"
+      | "LIFETIME" = "FORMAT") {
     super(code);
   }
 }
@@ -87,10 +99,10 @@ function shopFromDestination(destination: string) {
     || url.search
     || url.hash
   ) {
-    throw new ShopifySessionTokenError("SHOPIFY_SESSION_TOKEN_INVALID");
+    throw new ShopifySessionTokenError("SHOPIFY_SESSION_TOKEN_INVALID", "DESTINATION");
   }
   const parsed = shopifyShopDomainSchema.safeParse(url.hostname.toLowerCase());
-  if (!parsed.success) throw new ShopifySessionTokenError("SHOPIFY_SESSION_TOKEN_INVALID");
+  if (!parsed.success) throw new ShopifySessionTokenError("SHOPIFY_SESSION_TOKEN_INVALID", "DESTINATION");
   return parsed.data;
 }
 
@@ -115,14 +127,15 @@ export async function verifyShopifySessionToken(input: {
 
   const header = headerSchema.safeParse(decodeBase64UrlJson(encodedHeader));
   const payload = payloadSchema.safeParse(decodeBase64UrlJson(encodedPayload));
-  if (!header.success || !payload.success) throw new ShopifySessionTokenError("SHOPIFY_SESSION_TOKEN_INVALID");
+  if (!header.success) throw new ShopifySessionTokenError("SHOPIFY_SESSION_TOKEN_INVALID", "HEADER");
+  if (!payload.success) throw new ShopifySessionTokenError("SHOPIFY_SESSION_TOKEN_INVALID", "CLAIMS");
 
   const expected = await expectedSignature(`${encodedHeader}.${encodedPayload}`, input.clientSecret);
   const provided = decodeBase64UrlBytes(encodedSignature);
-  if (!constantTimeBytesEqual(expected, provided)) throw new ShopifySessionTokenError("SHOPIFY_SESSION_TOKEN_INVALID");
+  if (!constantTimeBytesEqual(expected, provided)) throw new ShopifySessionTokenError("SHOPIFY_SESSION_TOKEN_INVALID", "SIGNATURE");
 
   const audiences = Array.isArray(payload.data.aud) ? payload.data.aud : [payload.data.aud];
-  if (!audiences.includes(input.clientId)) throw new ShopifySessionTokenError("SHOPIFY_SESSION_TOKEN_INVALID");
+  if (!audiences.includes(input.clientId)) throw new ShopifySessionTokenError("SHOPIFY_SESSION_TOKEN_INVALID", "AUDIENCE");
 
   const shopDomain = shopFromDestination(payload.data.dest);
   const issuer = new URL(payload.data.iss);
@@ -134,19 +147,19 @@ export async function verifyShopifySessionToken(input: {
     || issuer.hash
     || issuer.pathname.replace(/\/$/, "") !== "/admin"
   ) {
-    throw new ShopifySessionTokenError("SHOPIFY_SESSION_TOKEN_INVALID");
+    throw new ShopifySessionTokenError("SHOPIFY_SESSION_TOKEN_INVALID", "ISSUER");
   }
 
   const nowSeconds = Math.floor((input.now ?? new Date()).getTime() / 1000);
   const tolerance = input.clockToleranceSeconds ?? 5;
   if (payload.data.exp <= nowSeconds - tolerance) {
-    throw new ShopifySessionTokenError("SHOPIFY_SESSION_TOKEN_EXPIRED");
+    throw new ShopifySessionTokenError("SHOPIFY_SESSION_TOKEN_EXPIRED", "EXPIRED");
   }
   if (payload.data.nbf > nowSeconds + tolerance || payload.data.iat > nowSeconds + tolerance) {
-    throw new ShopifySessionTokenError("SHOPIFY_SESSION_TOKEN_INVALID");
+    throw new ShopifySessionTokenError("SHOPIFY_SESSION_TOKEN_INVALID", "NOT_YET_VALID");
   }
   if (payload.data.exp <= payload.data.iat || payload.data.exp - payload.data.iat > 120) {
-    throw new ShopifySessionTokenError("SHOPIFY_SESSION_TOKEN_INVALID");
+    throw new ShopifySessionTokenError("SHOPIFY_SESSION_TOKEN_INVALID", "LIFETIME");
   }
 
   return {

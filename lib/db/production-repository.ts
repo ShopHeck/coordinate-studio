@@ -674,6 +674,57 @@ export async function auditProductionFileDownload(input: {
   }));
 }
 
+export async function listReadyProductionSvgFiles(tenantId: string) {
+  return withPrismaRead(async (prisma) => {
+    const jobs = await prisma.productionJob.findMany({
+      where: {
+        tenantId,
+        status: { not: ProductionJobStatus.CANCELLED },
+        productionFiles: {
+          some: {
+            status: ProductionFileStatus.READY,
+            format: ProductionFileFormat.SVG,
+          },
+        },
+      },
+      include: {
+        order: { select: { number: true, externalOrderLabel: true } },
+        orderItem: {
+          include: {
+            productVariant: { include: { material: { select: { name: true } } } },
+          },
+        },
+        productionFiles: {
+          where: {
+            status: ProductionFileStatus.READY,
+            format: ProductionFileFormat.SVG,
+          },
+          orderBy: { version: "desc" },
+          take: 1,
+        },
+      },
+      orderBy: [{ createdAt: "asc" }],
+      take: 100,
+    });
+
+    return jobs
+      .filter((job) => job.productionFiles[0])
+      .map((job) => ({
+        jobId: job.id,
+        status: job.status,
+        orderNumber: job.order.number,
+        externalOrderLabel: job.order.externalOrderLabel,
+        productName: job.orderItem.productName,
+        variantName: job.orderItem.productVariant.name,
+        sku: job.orderItem.sku,
+        quantity: job.orderItem.quantity,
+        materialName: job.orderItem.productVariant.material?.name ?? null,
+        snapshot: snapshotSummary(job.orderItem.designSnapshot),
+        file: job.productionFiles[0],
+      }));
+  });
+}
+
 export async function listProductionAudit(tenantId: string, entityIds: string[]) {
   if (entityIds.length === 0) return [];
   return withPrismaRead(async (prisma) => prisma.auditLog.findMany({

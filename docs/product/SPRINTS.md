@@ -80,7 +80,7 @@ Outcome: minimal `read_orders` scope, protected-customer-data level 1 request, v
 
 Acceptance: duplicate/reordered `orders/paid` events create one job per personalized line; wrong-shop or unknown design references create no output and appear in a review queue.
 
-Status: live-accepted on the Partner-owned production app and dedicated review store. The configuration requests only `read_products`, `read_orders`, and `write_app_proxy`, limits `orders/paid` to a top-level production field allowlist, and stores no buyer name, email, phone, or address. A verified shop resolves the tenant, and the reducer freezes the exact approved schema-v2 design/media/render binding into `OrderItem.designSnapshot`. The hosted two-store flow proves replay and cross-shop behavior; the real Shopify test checkout produced one successful signed delivery, one immutable item, exactly one queued job, and zero review issues. Operator SVG/QC closeout and test-artifact cleanup remain, while full protected-data approval belongs to the later compliance launch gate.
+Status: live-accepted on the Partner-owned production app and dedicated review store. The configuration requests only `read_products`, `read_orders`, and `write_app_proxy`, limits `orders/paid` to a top-level production field allowlist, and stores no buyer name, email, phone, or address. A verified shop resolves the tenant, and the reducer freezes the exact approved schema-v2 design/media/render binding into `OrderItem.designSnapshot`. The hosted two-store flow proves replay and cross-shop behavior; the real Shopify test checkout produced one successful signed delivery, one immutable item, exactly one queued job, and zero review issues. The embedded private SVG/QC workflow is now deployed and contract-tested; its real paid-job closeout remains release evidence. The protected-data questionnaire is 9/9 complete without Level 2 fields, while Shopify approval remains a later compliance launch gate.
 
 ## Shopify Sprint 11 — Billing, compliance, and hardening
 
@@ -105,6 +105,26 @@ Outcome: production domain, legal/support pages, accurate listing, assets, scree
 Acceptance: a Shopify reviewer can install, configure, personalize, purchase, and generate the production file without staff intervention or unshipped claims.
 
 The detailed sequence, estimates, and release gates are in `docs/launch/SHOPIFY_APP_STORE_PRODUCTION_PLAN.md` and `docs/launch/SHOPIFY_APP_STORE_READINESS.md`.
+
+## Shopify approval — September 15, 2026
+
+The September 15 approval closes Shopify review: the app is Published, Fully
+visible, and approved for its requested protected customer data access. See the
+[current launch plan](../launch/LAUNCH_PLAN_2026-09-15.md) for the next delivery
+sequence before the deferred kiosk work.
+
+## Next launch sprint — Merchant activation and revenue verification
+
+Outcome: verify production billing enforcement and remaining lifecycle behavior;
+provide a merchant-focused website with an Install on Shopify path, accurate
+pricing, and setup progress based on saved state; activate the first five
+independent merchant stores through a guided first-product workflow.
+
+Acceptance: ineligible accounts are denied publish/export while valid plans
+work; one eligible export results in one billable event; a new merchant reaches
+installation in one click and completes a calibrated product through a reviewed
+SVG; activation, trial-to-paid conversion, and support time have explicit
+measurement definitions. Merchant counts are targets, not completed work.
 
 ## Deferred after Shopify launch — Kiosk pilot
 

@@ -165,6 +165,20 @@ function VariantCalibrationCard({
     }));
   }
 
+  function nudgeOverlay(axis: "x" | "y", delta: number) {
+    setDirty(true);
+    setTransform((current) => {
+      const overlay = current.overlay;
+      const field = axis === "x" ? "leftPercent" : "topPercent";
+      const extent = axis === "x" ? overlay.widthPercent : overlay.heightPercent;
+      const next = Math.min(100 - extent, Math.max(0, overlay[field] + delta));
+      return {
+        ...current,
+        overlay: { ...overlay, [field]: Math.round(next * 10) / 10 },
+      };
+    });
+  }
+
   function toggleTemplate(templateId: string) {
     setDirty(true);
     setTemplateIds((current) => current.includes(templateId)
@@ -337,6 +351,13 @@ function VariantCalibrationCard({
 
           <fieldset>
             <legend>Preview registration</legend>
+            <div className="calibration-nudge" role="group" aria-label="Fine alignment controls">
+              <span>Fine alignment</span>
+              <Button type="button" variant="outline" onClick={() => nudgeOverlay("y", -0.5)} aria-label="Move engraving up">↑</Button>
+              <Button type="button" variant="outline" onClick={() => nudgeOverlay("x", -0.5)} aria-label="Move engraving left">←</Button>
+              <Button type="button" variant="outline" onClick={() => nudgeOverlay("x", 0.5)} aria-label="Move engraving right">→</Button>
+              <Button type="button" variant="outline" onClick={() => nudgeOverlay("y", 0.5)} aria-label="Move engraving down">↓</Button>
+            </div>
             <label className="calibration-slider">Horizontal position <input type="range" min="0" max={100 - overlay.widthPercent} step="0.1" value={overlay.leftPercent} onChange={(event) => updateOverlay("leftPercent", event.target.value)} /><output>{overlay.leftPercent.toFixed(1)}%</output></label>
             <label className="calibration-slider">Vertical position <input type="range" min="0" max={100 - overlay.heightPercent} step="0.1" value={overlay.topPercent} onChange={(event) => updateOverlay("topPercent", event.target.value)} /><output>{overlay.topPercent.toFixed(1)}%</output></label>
             <label className="calibration-slider">Overlay width <input type="range" min="1" max={100 - overlay.leftPercent} step="0.1" value={overlay.widthPercent} onChange={(event) => updateOverlay("widthPercent", event.target.value)} /><output>{overlay.widthPercent.toFixed(1)}%</output></label>

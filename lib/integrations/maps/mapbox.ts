@@ -73,3 +73,34 @@ export async function reverseGeocode(
   if (!response.ok) throw new Error(`Mapbox reverse geocoding failed with status ${response.status}.`);
   return normalizeFeatures(mapboxResponseSchema.parse(await response.json()))[0] ?? null;
 }
+
+export async function fetchStaticMapImage(input: {
+  latitude: number;
+  longitude: number;
+  zoom: number;
+  width?: number;
+  height?: number;
+  signal?: AbortSignal;
+}): Promise<{ body: ArrayBuffer; contentType: string }> {
+  const width = Math.min(800, Math.max(200, Math.round(input.width ?? 480)));
+  const height = Math.min(500, Math.max(160, Math.round(input.height ?? 240)));
+  const zoom = Math.min(18, Math.max(2, Number(input.zoom.toFixed(2))));
+  const lat = Math.min(85, Math.max(-85, input.latitude)).toFixed(6);
+  const lng = Math.min(180, Math.max(-180, input.longitude)).toFixed(6);
+  const url = new URL(
+    `https://api.mapbox.com/styles/v1/mapbox/outdoors-v12/static/${lng},${lat},${zoom},0/${width}x${height}@2x`,
+  );
+  url.searchParams.set("access_token", providerToken());
+  url.searchParams.set("logo", "false");
+  url.searchParams.set("attribution", "false");
+
+  const response = await fetch(url, {
+    signal: requestSignal(input.signal),
+    headers: { accept: "image/png" },
+  });
+  if (!response.ok) throw new Error(`Mapbox static map failed with status ${response.status}.`);
+  return {
+    body: await response.arrayBuffer(),
+    contentType: response.headers.get("content-type") ?? "image/png",
+  };
+}

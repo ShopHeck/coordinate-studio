@@ -6,15 +6,20 @@ import { NextResponse, type NextRequest } from "next/server";
  * read it. Authorization still happens in server-side security modules.
  */
 export async function proxy(request: NextRequest) {
-  const embeddedShopify = request.nextUrl.pathname === "/shopify" || request.nextUrl.pathname.startsWith("/shopify/");
+  const pathname = request.nextUrl.pathname;
+  const embeddedShopify = pathname === "/shopify" || pathname.startsWith("/shopify/");
   const requestHeaders = new Headers(request.headers);
   if (embeddedShopify) requestHeaders.set("x-coordinate-shopify-embedded", "1");
 
+  const skipSupabaseAuth = embeddedShopify
+    || pathname === "/api/health"
+    || pathname.startsWith("/api/shopify/")
+    || pathname.startsWith("/api/webhooks/");
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) {
+  if (skipSupabaseAuth || !url || !key) {
     const response = NextResponse.next({ request: { headers: requestHeaders } });
-    return secureEmbeddedResponse(response, embeddedShopify);
+    return secureResponse(response, embeddedShopify);
   }
 
   let response = NextResponse.next({ request: { headers: requestHeaders } });
@@ -32,18 +37,24 @@ export async function proxy(request: NextRequest) {
 
   // getClaims validates the access token and refreshes cookie state when needed.
   await supabase.auth.getClaims();
-  return secureEmbeddedResponse(response, embeddedShopify);
+  return secureResponse(response, embeddedShopify);
 }
 
-function secureEmbeddedResponse(response: NextResponse, embeddedShopify: boolean) {
-  if (!embeddedShopify) return response;
-  response.headers.set(
-    "content-security-policy",
-    "frame-ancestors https://admin.shopify.com https://*.myshopify.com",
-  );
-  response.headers.set("cache-control", "private, no-store");
+function secureResponse(response: NextResponse, embeddedShopify: boolean) {
   response.headers.set("referrer-policy", "strict-origin-when-cross-origin");
   response.headers.set("x-content-type-options", "nosniff");
+  response.headers.set("permissions-policy", "camera=(), microphone=(), geolocation=(), browsing-topics=()");
+  if (embeddedShopify) {
+    response.headers.set(
+      "content-security-policy",
+      "frame-ancestors https://admin.shopify.com https://*.myshopify.com",
+    );
+    response.headers.set("cache-control", "private, no-store");
+    response.headers.delete("x-frame-options");
+  } else {
+    response.headers.set("content-security-policy", "frame-ancestors 'none'");
+    response.headers.set("x-frame-options", "DENY");
+  }
   return response;
 }
 

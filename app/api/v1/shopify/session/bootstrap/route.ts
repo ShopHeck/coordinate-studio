@@ -34,6 +34,7 @@ export async function POST(request: Request) {
     return Response.json({ data }, { headers });
   } catch (error) {
     if (error instanceof ShopifySessionTokenError) {
+      console.warn("shopify_embedded.session_rejected", { code: error.code, reason: error.reason });
       return Response.json({ error: { code: error.code } }, { status: 401, headers });
     }
     if (error instanceof ShopifyEmbeddedApplicationError || error instanceof ShopifyMerchantRepositoryError) {

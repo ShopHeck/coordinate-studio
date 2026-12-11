@@ -143,7 +143,19 @@ event in the same PostgreSQL transaction that marks the file ready. Direct
 orders create no Shopify usage event. Provider delivery remains a later durable
 worker boundary; a browser action never creates or delivers usage.
 
+`ShopifyUsageEvent.status = VOIDED` is the terminal reconciliation state for a
+non-billable diagnostic or externally rejected event that must never be retried
+or included in tenant usage totals. Voiding clears provider delivery identity,
+records a safe failure code, and requires a matching audit-log entry.
+
 `20260728205628_sprint10_shopify_paid_orders` commits the new provider-managed fulfillment enum value. `20260728210427_sprint10_shopify_paid_orders_data` adds the typed Shopify source, external identifiers, safe provider projections, review table, constraints, indexes, RLS, and browser-role revocation. The split is required because PostgreSQL cannot reference a newly added enum value from a check constraint until the enum change commits.
+
+`20260801211500_shopify_provider_managed_totals` preserves exact local total
+arithmetic for direct orders while allowing a Shopify order's provider-owned
+total to differ from its subtotal. Coordinate Studio intentionally does not
+copy Shopify tax, shipping, discount, duty, or buyer-address details merely to
+reconstruct that arithmetic; Shopify remains authoritative and the safe
+provider snapshot retains only the reviewed subtotal and total projection.
 
 `20260729143000_compliance_privacy_foundation` adds the owner-only privacy
 request queue. It intentionally stores no raw compliance body or customer

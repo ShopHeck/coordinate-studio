@@ -18,6 +18,7 @@ export const serverEnvSchema = z.object({
   MAPBOX_SECRET_ACCESS_TOKEN: optionalNonEmpty,
   SHOPIFY_CLIENT_ID: optionalNonEmpty,
   SHOPIFY_CLIENT_SECRET: optionalNonEmpty,
+  SHOPIFY_CLIENT_SECRET_PREVIOUS: optionalNonEmpty,
   SHOPIFY_API_VERSION: z.string().regex(/^\d{4}-(01|04|07|10)$/).default("2026-07"),
   SHOPIFY_SCOPES: z.string().min(1).default("read_products,read_orders,write_app_proxy"),
   SHOPIFY_PARTNER_ORGANIZATION_ID: z.string().regex(/^[A-Za-z0-9_-]+$/).optional(),
@@ -40,6 +41,7 @@ export const serverEnvSchema = z.object({
   OPERATIONS_ALERT_WEBHOOK_URL: z.string().url()
     .refine((value) => new URL(value).protocol === "https:", "Operations alerts require HTTPS.")
     .optional(),
+  OPERATIONS_ALERT_WEBHOOK_TOKEN: z.string().min(32).optional(),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -90,7 +92,7 @@ export function integrationReadiness() {
       && env.SHOPIFY_APP_HANDLE
     ),
     shopifyAppEvents: Boolean(env.SHOPIFY_CLIENT_ID && env.SHOPIFY_CLIENT_SECRET),
-    operationsAlerts: Boolean(env.OPERATIONS_ALERT_WEBHOOK_URL),
+    operationsAlerts: Boolean(env.OPERATIONS_ALERT_WEBHOOK_URL && env.OPERATIONS_ALERT_WEBHOOK_TOKEN),
   };
 }
 

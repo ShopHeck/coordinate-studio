@@ -83,6 +83,7 @@ export async function POST(request: Request) {
     const normalized = normalizeShopifyPrivacyRequest(
       topic,
       parseShopifyPrivacyJson(rawBody),
+      { trustedShopDomain: headerShopDomain },
     );
     if (normalized.shopDomain !== headerShopDomain) {
       return Response.json(
@@ -121,6 +122,9 @@ export async function POST(request: Request) {
     if (rateLimitResponse) return rateLimitResponse;
     console.error("shopify_privacy_webhook.failed", {
       error: error instanceof Error ? error.name : "UnknownError",
+      validationPaths: error instanceof z.ZodError
+        ? error.issues.map((issue) => issue.path.join(".")).filter(Boolean)
+        : undefined,
     });
     return Response.json(
       { error: { code: "SHOPIFY_PRIVACY_WEBHOOK_PROCESSING_FAILED" } },

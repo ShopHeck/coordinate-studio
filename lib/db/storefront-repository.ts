@@ -33,6 +33,7 @@ export class StorefrontCalibrationRepositoryError extends Error {
       | "STOREFRONT_MATERIAL_NOT_FOUND"
       | "STOREFRONT_TEMPLATE_NOT_FOUND"
       | "STOREFRONT_CALIBRATION_INCOMPLETE"
+      | "SHOPIFY_PLAN_LIMIT_REACHED"
       | "STOREFRONT_PUBLICATION_NOT_READY",
     public readonly details?: unknown,
   ) {
@@ -279,10 +280,10 @@ export function upsertImportedShopifyProduct(input: {
       needsProductionSetup: true,
     } satisfies Prisma.InputJsonObject;
     const product = existingLink
-      ? existingLink.product.status === ProductStatus.DRAFT
+      ? existingLink.product.status === ProductStatus.DRAFT || existingLink.product.status === ProductStatus.ARCHIVED
         ? await transaction.product.update({
             where: { id: existingLink.productId },
-            data: { name: input.product.title, description: input.product.description || null, basePriceCents: firstPrice, currency: input.currency, metadata },
+            data: { name: input.product.title, description: input.product.description || null, status: ProductStatus.DRAFT, basePriceCents: firstPrice, currency: input.currency, metadata },
           })
         : existingLink.product
       : await transaction.product.create({
@@ -1080,6 +1081,7 @@ export function setStorefrontProductPublication(input: {
   actorUserId: string;
   productId: string;
   action: "publish" | "unpublish";
+  billingCeiling?: { connectionId: string; maxProducts: number };
 }) {
   return withPrisma((prisma) => prisma.$transaction(async (transaction) => {
     const { product, readiness } = await loadProductPublicationReadiness(
@@ -1095,6 +1097,17 @@ export function setStorefrontProductPublication(input: {
       );
     }
     if (product.status !== status) {
+      if (input.action === "publish" && input.billingCeiling) {
+        const published = await transaction.storefrontProductLink.count({
+          where: {
+            tenantId: input.tenantId, connectionId: input.billingCeiling.connectionId, status: "ACTIVE",
+            product: { tenantId: input.tenantId, status: ProductStatus.ACTIVE, deletedAt: null },
+          },
+        });
+        if (published >= input.billingCeiling.maxProducts) {
+          throw new StorefrontCalibrationRepositoryError("SHOPIFY_PLAN_LIMIT_REACHED");
+        }
+      }
       await transaction.product.update({
         where: { id: product.id },
         data: { status },
@@ -1116,6 +1129,187 @@ export function setStorefrontProductPublication(input: {
       });
     }
     return { productId: product.id, status, readiness };
+  }, { isolationLevel: "Serializable" }).catch((error: unknown) => {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
+      throw new StorefrontCalibrationRepositoryError("STOREFRONT_CALIBRATION_CONFLICT");
+    }
+    throw error;
+  }));
+}
+
+export function removeImportedShopifyProduct(input: {
+  tenantId: string;
+  actorUserId: string;
+  productId: string;
+}) {
+  return withPrisma((prisma) => prisma.$transaction(async (transaction) => {
+    const link = await transaction.storefrontProductLink.findFirst({
+      where: {
+        tenantId: input.tenantId,
+        productId: input.productId,
+        status: StorefrontLinkStatus.ACTIVE,
+      },
+      include: { product: { select: { id: true, status: true } } },
+    });
+    if (!link) throw new StorefrontCalibrationRepositoryError("STOREFRONT_CALIBRATION_NOT_FOUND");
+    await transaction.storefrontProductLink.update({
+      where: { id: link.id },
+      data: { status: StorefrontLinkStatus.ARCHIVED, lastSyncedAt: new Date() },
+    });
+    await transaction.product.update({
+      where: { id: link.productId },
+      data: { status: ProductStatus.ARCHIVED },
+    });
+    await transaction.auditLog.create({
+      data: {
+        tenantId: input.tenantId,
+        actorUserId: input.actorUserId,
+        action: "STOREFRONT_PRODUCT_REMOVED",
+        entityType: "Product",
+        entityId: link.productId,
+        metadata: {
+          connectionId: link.connectionId,
+          externalProductId: link.externalProductId,
+          previousStatus: link.product.status,
+        },
+      },
+    });
+    return { productId: link.productId, status: ProductStatus.ARCHIVED };
+  }));
+}
+
+export function getVariantStorefrontUploadContext(tenantId: string, productVariantId: string) {
+  return withPrismaRead(async (prisma) => {
+    const variant = await prisma.productVariant.findFirst({
+      where: {
+        id: productVariantId,
+        product: {
+          tenantId,
+          deletedAt: null,
+          storefrontLinks: { some: { tenantId, status: StorefrontLinkStatus.ACTIVE } },
+        },
+      },
+      select: {
+        id: true,
+        productId: true,
+        product: {
+          select: {
+            storefrontLinks: {
+              where: { tenantId, status: StorefrontLinkStatus.ACTIVE },
+              orderBy: { lastSyncedAt: "desc" },
+              take: 1,
+              select: { connectionId: true },
+            },
+          },
+        },
+      },
+    });
+    const connectionId = variant?.product.storefrontLinks[0]?.connectionId;
+    if (!variant || !connectionId) {
+      throw new StorefrontCalibrationRepositoryError("STOREFRONT_CALIBRATION_NOT_FOUND");
+    }
+    return { productId: variant.productId, productVariantId: variant.id, connectionId };
+  });
+}
+
+export function createCustomStorefrontMediaAsset(input: {
+  tenantId: string;
+  actorUserId: string;
+  productId: string;
+  productVariantId: string;
+  connectionId: string;
+  externalMediaId: string;
+  storagePath: string;
+  publicUrl: string;
+  checksum: string;
+  contentType: string;
+  widthPx: number | null;
+  heightPx: number | null;
+  altText: string | null;
+  kind: "upload" | "studio_plate";
+}) {
+  return withPrisma((prisma) => prisma.$transaction(async (transaction) => {
+    const asset = await transaction.storefrontMediaAsset.create({
+      data: {
+        tenantId: input.tenantId,
+        connectionId: input.connectionId,
+        productId: input.productId,
+        productVariantId: null,
+        externalMediaId: input.externalMediaId,
+        sourceUrl: input.publicUrl,
+        storagePath: input.storagePath,
+        publicUrl: input.publicUrl,
+        checksum: input.checksum,
+        contentType: input.contentType,
+        widthPx: input.widthPx,
+        heightPx: input.heightPx,
+        altText: input.altText,
+        version: 1,
+        status: StorefrontMediaStatus.READY,
+      },
+    });
+    await transaction.productMockup.create({
+      data: {
+        productId: input.productId,
+        productVariantId: input.productVariantId,
+        name: input.altText || (input.kind === "studio_plate" ? "Studio proof plate" : "Custom blank preview"),
+        imageUrl: input.publicUrl,
+        widthPx: input.widthPx,
+        heightPx: input.heightPx,
+        transform: { schemaVersion: 1, status: "custom-preview", mediaAssetId: asset.id } satisfies Prisma.InputJsonObject,
+      },
+    });
+    const existingProfile = await transaction.productRenderProfile.findFirst({
+      where: { tenantId: input.tenantId, productVariantId: input.productVariantId },
+      orderBy: { version: "desc" },
+      select: { id: true, version: true, status: true, updatedAt: true },
+    });
+    const profile = existingProfile ?? await transaction.productRenderProfile.create({
+      data: {
+        tenantId: input.tenantId,
+        productId: input.productId,
+        productVariantId: input.productVariantId,
+        storefrontMediaAssetId: asset.id,
+        version: 1,
+        status: ProductRenderProfileStatus.DRAFT,
+        calibrationNotes: input.kind === "studio_plate"
+          ? "Generated Studio Proof Plate."
+          : "Uploaded private blank preview photo.",
+      },
+      select: { id: true, version: true, status: true, updatedAt: true },
+    });
+    await transaction.auditLog.create({
+      data: {
+        tenantId: input.tenantId,
+        actorUserId: input.actorUserId,
+        action: input.kind === "studio_plate" ? "STOREFRONT_STUDIO_PLATE_CREATED" : "STOREFRONT_CUSTOM_MEDIA_UPLOADED",
+        entityType: "StorefrontMediaAsset",
+        entityId: asset.id,
+        metadata: {
+          productId: input.productId,
+          productVariantId: input.productVariantId,
+          kind: input.kind,
+          altText: input.altText,
+        },
+      },
+    });
+    return {
+      asset: {
+        id: asset.id,
+        imageUrl: asset.publicUrl!,
+        checksum: asset.checksum!,
+        widthPx: asset.widthPx,
+        heightPx: asset.heightPx,
+        altText: asset.altText,
+        version: asset.version,
+      },
+      profile: {
+        id: profile.id,
+        version: profile.version,
+        status: profile.status,
+        updatedAt: profile.updatedAt.toISOString(),
+      },
+    };
   }));
 }
 

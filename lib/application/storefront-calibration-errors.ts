@@ -3,6 +3,7 @@ import { z } from "zod";
 import { ShopifyBillingApplicationError } from "@/lib/application/shopify-billing";
 import { ShopifyBillingRepositoryError } from "@/lib/db/shopify-billing-repository";
 import { StorefrontCalibrationRepositoryError } from "@/lib/db/storefront-repository";
+import { StorefrontMediaError } from "@/lib/integrations/storage/storefront-media";
 import { storefrontCatalogAccessErrorResponse } from "@/lib/security/storefront-catalog-access";
 
 export const storefrontCalibrationResponseHeaders = {
@@ -25,6 +26,17 @@ export function storefrontCalibrationErrorResponse(error: unknown) {
         },
       },
       { status: 400, headers: storefrontCalibrationResponseHeaders },
+    );
+  }
+  if (error instanceof StorefrontMediaError) {
+    const status = error.code === "STOREFRONT_MEDIA_TOO_LARGE"
+      ? 413
+      : error.code === "STOREFRONT_MEDIA_UNSUPPORTED_TYPE" || error.code === "STOREFRONT_MEDIA_INVALID_SOURCE"
+        ? 415
+        : 503;
+    return Response.json(
+      { error: { code: error.code } },
+      { status, headers: storefrontCalibrationResponseHeaders },
     );
   }
   if (error instanceof StorefrontCalibrationRepositoryError) {
@@ -54,7 +66,7 @@ export function storefrontCalibrationErrorResponse(error: unknown) {
   ) {
     return Response.json(
       { error: { code: error.code } },
-      { status: error.code === "SHOPIFY_PLAN_LIMIT_REACHED" ? 409 : 402, headers: storefrontCalibrationResponseHeaders },
+      { status: error.code === "SHOPIFY_BILLING_SYNC_FAILED" ? 503 : error.code === "SHOPIFY_PLAN_LIMIT_REACHED" ? 409 : 402, headers: storefrontCalibrationResponseHeaders },
     );
   }
   console.error("storefront_calibration.failed", {

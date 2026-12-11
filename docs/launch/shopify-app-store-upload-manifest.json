@@ -1,0 +1,50 @@
+{
+  "generatedAt": "2026-08-01",
+  "uploadedAt": "2026-08-01",
+  "shopifyListingIssueAfterUpload": "reviewer screencast URL",
+  "sourceEnvironment": "staging release candidate",
+  "appIcon": {
+    "file": "public/coordinate-studio-shopify-app-icon.png",
+    "width": 1200,
+    "height": 1200,
+    "byteSize": 1619893,
+    "sha256": "e2be940d344d12541255b7a4d0b2fb0fb3e3836546059fe21a6e4ee4b9472041"
+  },
+  "featureMedia": {
+    "file": "output/shopify-app-store/final-media/coordinate-studio-feature-media-1600x900.png",
+    "width": 1600,
+    "height": 900,
+    "byteSize": 1708831,
+    "sha256": "f94e793a0486c5a14b3a976e752ad472a522971ef588bc533759d2216085f9c6",
+    "altText": "Bracelet engraving preview with calibration controls"
+  },
+  "desktopScreenshots": [
+    {
+      "position": 1,
+      "file": "output/shopify-app-store/final-media/screenshots/01-merchant-product-calibration.jpg",
+      "width": 1600,
+      "height": 900,
+      "byteSize": 171867,
+      "sha256": "82e19aca5ea86c5afcfc46704e3833a39e818133a826cb6aac4839ef0bfbfa93",
+      "altText": "Import products and calibrate engraving areas"
+    },
+    {
+      "position": 2,
+      "file": "output/shopify-app-store/final-media/screenshots/02-shopper-approved-design.jpg",
+      "width": 1600,
+      "height": 900,
+      "byteSize": 91422,
+      "sha256": "100969f8765ebd709c95c3bbea4ba8af682a48e8e47220e90e0d1d4875005841",
+      "altText": "Shopper location personalization and engraving preview"
+    },
+    {
+      "position": 3,
+      "file": "output/shopify-app-store/final-media/screenshots/03-paid-production-svg-qc.jpg",
+      "width": 1600,
+      "height": 900,
+      "byteSize": 160433,
+      "sha256": "8fe0869aa2f8c4c4efb24e995b335968bd2453494f0b088a726e1fc470236c2d",
+      "altText": "Paid design production queue and SVG quality checks"
+    }
+  ]
+}

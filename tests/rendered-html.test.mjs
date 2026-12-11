@@ -17,25 +17,35 @@ async function render(pathname = "/", init = {}) {
   );
 }
 
-test("server-renders the Coordinate Studio product foundation", async () => {
+test("server-renders the merchant installation path without losing existing workspaces", async () => {
   const response = await render();
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
 
   const html = await response.text();
-  assert.match(html, /<title>Coordinate Studio<\/title>/i);
-  assert.match(html, /From a memory on the map to an engraving-ready design/i);
+  assert.match(html, /<title>Shopify location personalization &amp; engraving \| Coordinate Studio<\/title>/i);
+  assert.match(html, /Let customers put their place on your products/i);
   assert.match(html, /Start a design/i);
   assert.match(html, /operator workspace/i);
+  assert.match(html, /href="https:\/\/apps\.shopify\.com\/coordinate-studio"[^>]*>Install on Shopify<\/a>/i);
+  assert.match(html, /href="\/design\/new"/i);
+  assert.match(html, /href="\/dashboard"/i);
+  assert.match(html, /href="\/merchant-setup"/i);
+  const text = html.replace(/<!--.*?-->/g, "");
+  for (const value of ["$39", "$99", "$249", "$0.35", "$0.25", "$0.15", "1,500", "14-day trial"]) assert.ok(text.includes(value), value);
+  assert.match(html, /Example shopper preview/i);
+  assert.doesNotMatch(html, /release candidate|tenant-aware|deterministic/i);
+  assert.doesNotMatch(html, /kiosk/i);
   assert.doesNotMatch(html, /codex-preview|react-loading-skeleton|Your site is taking shape/i);
 });
 
-test("serves route shells and project-specific social metadata", async () => {
-  const [products, design, dashboard, layout, og] = await Promise.all([
+test("serves route shells and project-specific social metadata without a build-time font fetch", async () => {
+  const [products, design, dashboard, layout, styles, og] = await Promise.all([
     render("/products"),
     render("/design/new"),
     render("/dashboard"),
     readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
     access(new URL("../public/og.png", import.meta.url)),
   ]);
 
@@ -58,6 +68,9 @@ test("serves route shells and project-specific social metadata", async () => {
   assert.doesNotMatch(dashboardHtml, /Priority jobs|customerEmail|formattedCoordinates/i);
   assert.match(layout, /\/og\.png/);
   assert.match(layout, /x-forwarded-host/);
+  assert.doesNotMatch(layout, /next\/font\/google/);
+  assert.match(styles, /--font-display: "Iowan Old Style"/);
+  assert.match(styles, /--font-sans: "Avenir Next"/);
   assert.equal(og, undefined);
 });
 
@@ -77,6 +90,30 @@ test("serves public privacy, terms, support, and data-request guidance", async (
   assert.match(await terms.text(), /Shopify remains authoritative/i);
   assert.match(await support.text(), /shopheckllc@gmail\.com/i);
   assert.match(await deletion.text(), /A pending internal review is not treated as a completed deletion/i);
+});
+
+test("serves factual merchant discovery resources and crawl boundaries", async () => {
+  const [faq, setup, changelog, robots, sitemap] = await Promise.all([
+    render("/faq"),
+    render("/merchant-setup"),
+    render("/changelog"),
+    render("/robots.txt"),
+    render("/sitemap.xml"),
+  ]);
+  for (const response of [faq, setup, changelog, robots, sitemap]) {
+    assert.equal(response.status, 200);
+  }
+
+  const faqHtml = await faq.text();
+  assert.match(faqHtml, /Does Coordinate Studio replace Shopify checkout/i);
+  assert.match(faqHtml, /FAQPage/i);
+  assert.match(await setup.text(), /From product import to an operator-reviewed engraving file/i);
+  assert.match(await changelog.text(), /Shopify App Store launch candidate/i);
+
+  const robotsText = await robots.text();
+  assert.match(robotsText, /Disallow: \/dashboard\//i);
+  assert.match(robotsText, /Sitemap: https:\/\/studio\.ourcoordinates\.com\/sitemap\.xml/i);
+  assert.match(await sitemap.text(), /https:\/\/studio\.ourcoordinates\.com\/merchant-setup/i);
 });
 
 test("renders Sprint 3 design and authentication boundaries without credentials", async () => {
@@ -161,6 +198,12 @@ test("serves an untrusted embedded product studio and fails closed before Shopif
   assert.match(shell, /Shopify-managed billing/i);
   assert.match(shell, /Pause safely without removing the theme block/i);
   assert.match(shell, /data-toggle-availability/i);
+  assert.match(shell, /Review, export, and complete production/i);
+  assert.match(shell, /data-production-list/i);
+  assert.match(shell, /data-onboarding-steps/i);
+  assert.match(shell, /Checking your saved setup progress/i);
+  assert.doesNotMatch(shell, /<small>Current<\/small>/i);
+  assert.match(shell, /Orders & production/i);
   assert.match(shell, /data-embedded-launch="true"/i);
   assert.match(shell, /href="\/favicon\.svg"/i);
   const visibleShell = shell.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
@@ -171,6 +214,45 @@ test("serves an untrusted embedded product studio and fails closed before Shopif
   assert.equal(bootstrap.error.code, "SHOPIFY_EMBEDDED_NOT_CONFIGURED");
   assert.equal(calibrationResponse.status, 503);
   assert.equal((await calibrationResponse.json()).error.code, "STAFF_AUTH_NOT_CONFIGURED");
+});
+
+test("shows server-controlled Shopify lifecycle warnings to production operators", async () => {
+  const [embeddedScript, embeddedStyles] = await Promise.all([
+    readFile(new URL("../public/shopify-app.js", import.meta.url), "utf8"),
+    readFile(new URL("../public/shopify-app.css", import.meta.url), "utf8"),
+  ]);
+
+  assert.match(embeddedScript, /if \(job\.internalNotes\)/);
+  assert.match(embeddedScript, /Operator attention required/);
+  assert.match(embeddedScript, /warning\.setAttribute\("role", "alert"\)/);
+  assert.match(embeddedScript, /Shopify response needs review/);
+  assert.match(embeddedScript, /Shopify access needs review/);
+  assert.match(embeddedScript, /Partner API credential needs review/);
+  assert.match(embeddedScript, /Shopify subscription access needs review/);
+  assert.match(embeddedScript, /Configured app identity is not public/);
+  assert.match(embeddedScript, /Review store identity was not found/);
+  assert.match(embeddedScript, /Shopify subscription verification is not enabled/);
+  assert.match(embeddedScript, /Configured app identity needs review/);
+  assert.match(embeddedScript, /Connected store identity needs review/);
+  assert.match(embeddedScript, /Partner API client permission needs review/);
+  assert.match(embeddedScript, /Shopify subscription query is unavailable/);
+  assert.match(embeddedScript, /Shopify subscription service returned an internal error/);
+  assert.match(embeddedScript, /Product allowance unavailable until Shopify verifies the plan/);
+  assert.match(embeddedScript, /Export allowance unavailable until Shopify verifies the plan/);
+  assert.match(embeddedScript, /No billing or entitlement change was applied/);
+  assert.match(embeddedStyles, /\.shopify-production-warning\s*\{/);
+});
+
+test("applies Shopify framing only to App Home and denies framing elsewhere", async () => {
+  const proxy = await readFile(new URL("../proxy.ts", import.meta.url), "utf8");
+
+  assert.match(proxy, /frame-ancestors https:\/\/admin\.shopify\.com https:\/\/\*\.myshopify\.com/);
+  assert.match(proxy, /response\.headers\.delete\("x-frame-options"\)/);
+  assert.match(proxy, /response\.headers\.set\("cache-control", "private, no-store"\)/);
+  assert.match(proxy, /frame-ancestors 'none'/);
+  assert.match(proxy, /response\.headers\.set\("x-frame-options", "DENY"\)/);
+  assert.match(proxy, /referrer-policy/);
+  assert.match(proxy, /permissions-policy/);
 });
 
 test("retires manual Shopify installation and redirects legacy entry points to App Home", async () => {
@@ -209,7 +291,7 @@ test("loads the current App Bridge only on the configured embedded route", async
     DATABASE_URL: "postgresql://test:test@127.0.0.1:5432/test",
   });
   try {
-    const [response, unauthenticated, unauthenticatedBilling] = await Promise.all([
+    const [response, unauthenticated, unauthenticatedBilling, unauthenticatedProduction] = await Promise.all([
       render("/shopify?shop=fixture.myshopify.com&host=fixture-host"),
       render("/api/v1/shopify/session/bootstrap", {
         method: "POST",
@@ -217,6 +299,9 @@ test("loads the current App Bridge only on the configured embedded route", async
         body: "{}",
       }),
       render("/api/v1/shopify/billing"),
+      render("/api/v1/production/jobs", {
+        headers: { authorization: "Bearer invalid-session-token" },
+      }),
     ]);
     assert.equal(response.status, 200);
     const html = await response.text();
@@ -233,11 +318,18 @@ test("loads the current App Bridge only on the configured embedded route", async
     assert.equal(unauthenticated.status, 401);
     assert.equal((await unauthenticated.json()).error.code, "SHOPIFY_SESSION_TOKEN_MISSING");
     assert.equal(unauthenticatedBilling.status, 401);
+    assert.equal(unauthenticatedProduction.status, 401);
+    assert.equal((await unauthenticatedProduction.json()).error.code, "SHOPIFY_EMBEDDED_AUTH_REQUIRED");
     assert.match(html, /data-calibration-workspace/i);
     assert.match(html, /data-import-selected/i);
     assert.match(html, /data-billing-plan/i);
+    assert.match(html, /data-billing-products/i);
     assert.match(html, /data-sync-billing/i);
+    assert.match(html, /<s-app-nav>/i);
+    assert.match(html, /<s-link href="#shopify-products">Products<\/s-link>/i);
     assert.match(html, /data-availability-status/i);
+    assert.match(html, /data-production-list/i);
+    assert.match(html, /data-refresh-production/i);
   } finally {
     for (const key of keys) {
       if (previous[key] === undefined) delete process.env[key];
@@ -412,6 +504,11 @@ test("ships minimum Shopify scopes, mandatory compliance topics, app proxy, and 
   assert.match(block, /"templates":\s*\["product"\]/);
   assert.match(block, /data-coordinate-studio/);
   assert.match(script, /cart\/add\.js/);
+  assert.match(script, /\.style\.objectFit=[^;]+\.preview\.transform\.imageFit/);
+  assert.match(stylesheet, /container-type:\s*inline-size/);
+  assert.match(stylesheet, /@container\s*\(max-width:\s*699px\)/);
+  assert.match(stylesheet, /grid-template-columns:\s*minmax\(0,\s*\.95fr\)\s+minmax\(0,\s*1\.05fr\)/);
+  assert.doesNotMatch(stylesheet, /grid-template-columns:[^;]*minmax\(320px/);
   assert.ok(Buffer.byteLength(script, "utf8") <= 10_000, "theme JavaScript must remain within Shopify's asset limit");
   assert.ok(Buffer.byteLength(stylesheet, "utf8") <= 12_000, "theme stylesheet must remain within the launch budget");
   assert.doesNotMatch(catalogManager, /name="shopDomain"|action="\/api\/v1\/storefront\/shopify\/connect"/);

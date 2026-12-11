@@ -6,6 +6,16 @@ This repository contains the completed Sprint 1–5 vertical slice, the Sprint 6
 
 ## Start here
 
+**Current launch status — September 15, 2026:** Coordinate Studio is Published
+and Fully visible on the [Shopify App Store](https://apps.shopify.com/coordinate-studio).
+Protected customer data access is approved. Start post-approval work with the
+[launch objectives and first-merchant playbook](docs/launch/LAUNCH_PLAN_2026-09-15.md)
+and [current launch evidence](docs/launch/shopify-launch-status.json). Older sprint
+and submission records are historical; the September 4 submission manifest is
+retained as the evidence snapshot used for that release.
+
+The merchant homepage, setup guide, and saved-state onboarding checklist are **live in production as of September 16**: see the [merchant activation release, verification, and rollback record](docs/launch/MERCHANT_ACTIVATION_RELEASE_2026-09-15.md) and [first-five-merchant playbook](docs/launch/FIRST_MERCHANT_PLAYBOOK.md). The release was owner-approved and the active Shopify plan, plan refresh, products, and production queue were browser-verified. Prices and billing enforcement remain unchanged; live billing-lifecycle acceptance still precedes enabling enforcement.
+
 1. Read [the PRD](docs/product/PRD.md).
 2. Review [system architecture](docs/engineering/ARCHITECTURE.md) and [ADR 0001](docs/adr/0001-modular-monolith.md).
 3. Review `.env.example` for variable names and keep actual service credentials in the project-scoped Infisical development environment.
@@ -17,9 +27,9 @@ The public routes render without external credentials using an explicitly labele
 
 ## Shopify storefront development setup
 
-Shopify is the first supported storefront adapter. The current implementation uses GraphQL Admin API `2026-07`, mixed-media-safe catalog normalization, selected-product imports, verified webhooks, immutable media, and Shopify-only managed installation. Shopify Sprints 7–10 deliver embedded identity, calibrated product imports, the storefront block/cart handoff, and paid-order production. Sprint 11 adds mandatory privacy handling, private exports, media purge, retention, and abuse control. Sprint 12 adds leased App Events delivery, canonical subscription reconciliation, safe `orders/cancelled`/`refunds/create` reducers, owner-only launch operations, strict staging preflight, accurate listing copy, and a reviewer runbook. Submission hardening retires manual shop entry, adds a merchant storefront pause switch, safe direct-link recovery, and enforceable theme asset budgets. A separate production-like staging environment has its own Supabase project, Vercel project/domain, Shopify app/version, two test stores, TLS-pinned database runtime, Storage buckets, cron secret, and scoped Infisical configuration. This is not yet a completed App Store integration: real staging compliance delivery, full billing lifecycle, App Billing Event validation, edge/load acceptance, legal approval, screenshot/screencast capture, protected-data approval, and Shopify review remain.
+Shopify is the first supported storefront adapter. The current implementation uses GraphQL Admin API `2026-07`, mixed-media-safe catalog normalization, selected-product imports, verified webhooks, immutable media, and Shopify-only managed installation. Shopify Sprints 7–10 deliver embedded identity, calibrated product imports, the storefront block/cart handoff, and paid-order production. Sprint 11 adds mandatory privacy handling, private exports, media purge, retention, and abuse control. Sprint 12 adds leased App Events delivery, canonical subscription reconciliation, safe `orders/cancelled`/`refunds/create` reducers, owner-only launch operations, strict staging preflight, accurate listing copy, and a reviewer runbook. Submission hardening retires manual shop entry, adds a merchant storefront pause switch, safe direct-link recovery, and enforceable theme asset budgets. A separate production-like staging environment has its own Supabase project, Vercel project/domain, Shopify app/version, two test stores, TLS-pinned database runtime, Storage buckets, cron secret, and scoped Infisical configuration. Shopify approval is confirmed; extended billing lifecycle, independent legal review, provider restore/deletion replay, and first-paying-merchant acceptance remain separately tracked business/operations work.
 
-The public release will move the merchant experience into Shopify Admin with App Bridge/session tokens and token exchange, add a theme app extension, keep buyers in Shopify cart/checkout, ingest paid orders into immutable production jobs, use Shopify App Pricing, and implement mandatory compliance workflows. See [the production plan](docs/launch/SHOPIFY_APP_STORE_PRODUCTION_PLAN.md) and [current readiness matrix](docs/launch/SHOPIFY_APP_STORE_READINESS.md).
+The approved public release provides the merchant experience inside Shopify Admin with App Bridge/session tokens and token exchange, a theme app extension, Shopify cart/checkout, immutable paid-order production jobs, Shopify App Pricing, and mandatory compliance workflows. See [the launch objectives](docs/launch/LAUNCH_PLAN_2026-09-15.md) and [current readiness matrix](docs/launch/SHOPIFY_APP_STORE_READINESS.md).
 
 1. Create/link a Shopify development app and configure `read_products,read_orders,write_app_proxy`.
 2. For the public target, copy `shopify.app.production.toml.example` to the Shopify CLI-managed configuration, replace only the non-secret client ID/origin placeholders, and deploy it through Shopify CLI. Its App URL is `https://your-app.example/shopify` and `embedded = true`.
@@ -30,7 +40,7 @@ The public release will move the merchant experience into Shopify Admin with App
 7. Open the installed app from Shopify Admin. App Bridge authenticates `/shopify`; the backend provisions the merchant workspace and encrypted offline connection without a manual domain field.
 8. Install and reconnect only from Shopify-owned surfaces. `/dashboard/products` can manage an existing connection but contains no shop-domain or OAuth initiation field.
 
-Imported products remain drafts until every variant passes deterministic calibration and an authorized merchant publishes it. The shopper/cart path and paid-order ingestion are live-accepted in Development. Durable privacy workers and isolated staging infrastructure pass. Sprint 12's App Events dispatcher, cancellation/refund reducers, operations console, preflight, listing draft, and reviewer runbook pass local gates but still require a released staging Shopify version and real provider evidence. Staging Partner credentials/lifecycle acceptance, billing-log validation, real compliance delivery, backup deletion replay, protected-data questionnaire, legal approval, screenshots/screencast, edge/load tests, and external alert delivery remain launch work. The repository does not claim App Store readiness.
+Imported products remain drafts until every variant passes deterministic calibration and an authorized merchant publishes it. The published app retains the accepted Shopify shopper/cart, paid-order, private-SVG, and compliance workflows. See the dated acceptance records for the scope of each test; App Store approval does not turn controlled test fixtures into paying-merchant evidence or close the remaining operational work.
 
 ## Commands
 
@@ -59,12 +69,18 @@ Imported products remain drafts until every variant passes deterministic calibra
 | `npm run accept:staging-preflight` | Verify non-production staging infrastructure and server-only operational boundaries |
 | `npm run accept:staging-submission` | Fail closed on missing billing or active operational blockers before submission |
 | `npm run accept:staging-workers` | Invoke both authenticated staging workers without printing their bearer secret |
+| `npm run inspect:shopify-submission` | Print machine-readable pre-submission and review-completion evidence gaps |
+| `npm run accept:shopify-submission-package` | Fail closed until every pre-submission evidence gate has durable proof |
 | `npm run check` | Run the complete local quality gate |
 
 Prisma migration commands prefer `DIRECT_URL`; application queries use pooled `DATABASE_URL`. Configure `SHADOW_DATABASE_URL` when generating or diffing migrations.
 
 ## Documentation map
 
+- [Current launch objectives and first-merchant playbook](docs/launch/LAUNCH_PLAN_2026-09-15.md)
+- [Merchant activation candidate and verification](docs/launch/MERCHANT_ACTIVATION_RELEASE_2026-09-15.md)
+- [First-five-merchant activation playbook and tracker](docs/launch/FIRST_MERCHANT_PLAYBOOK.md)
+- [Verified App Store approval and visibility](docs/launch/shopify-launch-status.json)
 - [User guide and visual walkthrough](docs/product/COORDINATE_STUDIO_USER_GUIDE.md)
 - [Product Requirements Document](docs/product/PRD.md)
 - [System architecture](docs/engineering/ARCHITECTURE.md)

@@ -42,6 +42,16 @@ assert.doesNotMatch(contents.javascript, /XMLHttpRequest|document\.write|localSt
 assert.doesNotMatch(contents.javascript, /https?:\/\//i, "THEME_SCRIPT_MUST_USE_SHOPIFY_RELATIVE_ENDPOINTS");
 assert.match(contents.stylesheet, /min-height:\s*44px/);
 assert.match(contents.stylesheet, /prefers-reduced-motion:\s*reduce/);
+assert.match(contents.liquid, /aria-current="step"/);
+assert.match(contents.liquid, /aria-labelledby="cs-(?:place|style|approve)-heading-/);
+assert.match(contents.javascript, /aria-current/);
+assert.match(contents.javascript, /aria-busy/);
+assert.match(contents.stylesheet, /h3:focus-visible/);
+assert.match(contents.stylesheet, /container-type:\s*inline-size/);
+assert.match(contents.stylesheet, /@container\s*\(max-width:\s*699px\)/);
+assert.match(contents.stylesheet, /grid-template-columns:\s*minmax\(0,\s*\.95fr\)\s+minmax\(0,\s*1\.05fr\)/);
+assert.doesNotMatch(contents.stylesheet, /grid-template-columns:[^;]*minmax\(320px/);
+assert.match(contents.javascript, /\.style\.objectFit\s*=\s*[^;]+\.preview\.transform\.imageFit/);
 
 console.log(JSON.stringify({
   passed: true,

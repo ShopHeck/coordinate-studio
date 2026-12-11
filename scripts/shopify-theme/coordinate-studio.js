@@ -1,371 +1,424 @@
 (() => {
   "use strict";
 
-  const by = (root, selector) => root.querySelector(selector);
-  const all = (root, selector) => [...root.querySelectorAll(selector)];
+  const M = Math;
+  const N = Number;
+  const D = document;
+  const FONTS = {
+    serif: "Cormorant Garamond,Georgia,serif",
+    sans: "DM Sans,Avenir Next,sans-serif",
+    condensed: "DIN Condensed,Arial Narrow,sans-serif",
+  };
+  const HDR = { "content-type": "application/json", accept: "application/json" };
+  const on = (el, ev, fn) => el.addEventListener(ev, fn);
+  const obs = (el, fn, o) => new MutationObserver(fn).observe(el, o);
+  const cls = (el, k, v) => el.classList.toggle(k, v);
+  const sa = (el, k, v) => el.setAttribute(k, v);
+  const mk = (tag, text, ...kids) => {
+    const el = D.createElement(tag);
+    if (text) el.textContent = text;
+    if (kids.length) el.append(...kids);
+    return el;
+  };
+  const errMsg = (e) => {
+    const c = e?.message || "";
+    return c.includes("PAUSED") ? "Personalization paused."
+      : c.includes("UNAVAILABLE") ? "Unavailable for this option."
+      : c.includes("UNSAFE") ? "Text exceeds engraving area."
+      : c.includes("EXPIRED") ? "Session expired. Reload."
+      : "Service unavailable.";
+  };
 
-  function friendlyError(code) {
-    if (code === "STOREFRONT_PERSONALIZATION_PAUSED") {
-      return "Personalization is temporarily paused by this store.";
+  function fmtCoords(lat, lng, fmt) {
+    const a = M.abs;
+    const fx = (v, n = 6) => v.toFixed(n);
+    const lc = lat >= 0 ? "N" : "S";
+    const gc = lng >= 0 ? "E" : "W";
+    if (fmt[0] === "s") return `${lat > 0 ? "+" : ""}${fx(lat)}, ${lng > 0 ? "+" : ""}${fx(lng)}`;
+    if (fmt === "compact") return `${fx(a(lat), 4)}${lc} ${fx(a(lng), 4)}${gc}`;
+    if (fmt.length === 15) return `${fx(lat)}°, ${fx(lng)}°`;
+    const pair = (fn) => `${fn(lat)} ${lc}, ${fn(lng)} ${gc}`;
+    if (fmt[8] === "d") {
+      return pair((v) => {
+        let d = M.floor(a(v));
+        let m = N(fx((a(v) - d) * 60, 3));
+        if (m === 60) { d += 1; m = 0; }
+        return `${d}° ${fx(m, 3)}′`;
+      });
     }
-    if (code === "STOREFRONT_PRODUCT_UNAVAILABLE" || code === "STOREFRONT_VARIANT_UNAVAILABLE") {
-      return "Personalization is not enabled for this product option.";
+    if (fmt[8] === "m") {
+      return pair((v) => {
+        const h = M.round(a(v) * 36e4);
+        const r = h % 36e4;
+        return `${M.floor(h / 36e4)}° ${M.floor(r / 6e3)}′ ${fx((r % 6e3) / 100, 2)}″`;
+      });
     }
-    if (code === "STOREFRONT_DESIGN_UNSAFE") {
-      return "This text does not fit the approved engraving area. Shorten it or choose a smaller text size.";
+    return pair((v) => `${fx(a(v))}°`);
+  }
+
+  function buildDoc(slug, p, a, coords, label) {
+    const { widthMm: aw, heightMm: ah, marginLeftMm: sx, marginTopMm: sy, marginRightMm: sr, marginBottomMm: sb } = a;
+    const sw = aw - sx - sr;
+    const sh = ah - sy - sb;
+    const cx = sx + sw / 2;
+    const cy = sy + sh / 2;
+    const s = p.fontScale;
+    const ff = p.fontFamily;
+    const cf = ff === "serif" ? .49 : ff === "condensed" ? .43 : .53;
+    const els = [];
+    const warns = [];
+    const push = (role, c, x, y, w, h, fs) => {
+      els.push([c, `left:${(x / aw) * 100}%;top:${(y / ah) * 100}%;width:${(w / aw) * 100}%;height:${(h / ah) * 100}%;font-family:${FONTS[ff] || FONTS.serif};font-size:${M.max(10, (fs / ah) * 95)}cqh`]);
+      if (x < sx - .001 || y < sy - .001 || x + w > sx + sw + .001 || y + h > sy + sh + .001) {
+        warns.push(`${role} exceeds safe area.`);
+      }
+    };
+    const add = (role, c, x, y, fs) => {
+      const w = c.length * fs * cf + M.max(0, c.length - 1) * .04;
+      const h = fs * 1.12;
+      push(role, c, x - w / 2, y - h / 2, w, h, fs);
+    };
+    const pl = label || "Selected place";
+    const req = (v, m) => { if (!v) warns.push(`Add ${m}.`); };
+    let kx = cx;
+    let ky = cy;
+    let ks = 1.2;
+
+    if (slug.endsWith("date")) {
+      req(p.dateText, "a date");
+      add("Date", p.dateText || "Add a date", cx, cy - 1.5, 1.05 * s);
+      ky = cy + 1.15; ks = .92;
+    } else if (slug.endsWith("names")) {
+      req(p.primaryText, "names");
+      add("Names", p.primaryText || "Add names", cx, cy - 1.4, 1.25 * s);
+      ky = cy + 1.2; ks = .88;
+    } else if (slug[2] === "m") {
+      push("Icon", "⌖", cx - 11.9, cy - 1.075, 2.15, 2.15, 1.9);
+      kx = cx + 1.1; ks = .92;
+    } else if (slug[0] === "h") {
+      push("Icon", "♥", cx - 11.8, cy - 1.1, 2.2, 2.2, 1.9);
+      add("Place", pl, cx + 1.2, cy - 1.25, 1.02 * s);
+      kx = cx + 1.2; ky = cy + 1.05; ks = .82;
+    } else if (slug[0] === "l") {
+      req(p.message, "a message");
+      add("Place", pl, cx, cy - 1.75, .88 * s);
+      add("Message", p.message || "Add a message", cx, cy, 1.08 * s);
+      ky = cy + 1.85; ks = .72;
     }
-    if (code === "STOREFRONT_SESSION_EXPIRED") return "This design session expired. Start again to keep your approval secure.";
-    return "The design service is unavailable right now.";
+    add("Coordinates", coords, kx, ky, ks * s);
+    return { els, warns, fit: !warns.length };
+  }
+
+  function shiftLatLng(lat, lng, dx, dy, z) {
+    const w = 512 * (2 ** z);
+    const sin = M.sin(lat * M.PI / 180);
+    const ny = M.min(M.max(((.5 - M.log((1 + sin) / (1 - sin)) / (4 * M.PI)) * w + dy) / w, 0), 1);
+    return [
+      N(M.min(85, M.max(-85, 90 - 360 * M.atan(M.exp((ny - .5) * 2 * M.PI)) / M.PI)).toFixed(6)),
+      N((((lng + (dx / w) * 360 + 540) % 360) - 180).toFixed(6)),
+    ];
   }
 
   function createPersonalizer(root) {
-    const status = by(root, "[data-cs-status]");
-    const workspace = by(root, "[data-cs-workspace]");
-    const fallback = by(root, "[data-cs-fallback]");
-    const retry = by(root, "[data-cs-retry]");
-    const image = by(root, "[data-cs-product-image]");
-    const imageStage = by(root, "[data-cs-image-stage]");
-    const engraving = by(root, "[data-cs-engraving]");
-    const search = by(root, "[data-cs-search]");
-    const results = by(root, "[data-cs-results]");
-    const latitudeInput = by(root, "[data-cs-latitude]");
-    const longitudeInput = by(root, "[data-cs-longitude]");
-    const templateHost = by(root, "[data-cs-templates]");
-    const validation = by(root, "[data-cs-validation]");
-    const approvalMessage = by(root, "[data-cs-approval-message]");
-    const approveButton = by(root, "[data-cs-approve]");
-    const cartButton = by(root, "[data-cs-cart]");
-    const variantName = by(root, "[data-cs-variant-name]");
-    const proxyPath = root.dataset.proxyPath || "/apps/coordinate-studio";
-    let session = null;
-    let product = null;
-    let location = null;
-    let latestPreview = null;
-    let currentStep = 1;
-    let previewTimer = 0;
-    let requestSequence = 0;
-    let cartPayload = null;
+    const q = (k) => root.querySelector(`[data-cs-${k}]`);
+    const qa = (k) => [...root.querySelectorAll(`[data-cs-${k}]`)];
+    const txt = (k, v) => { q(k).textContent = v; };
+    const hide = (v, ...ks) => ks.forEach((k) => { q(k).hidden = v; });
+    const BUSY = "aria-busy";
+    const CTA = "Approve & Add to Cart";
+    const AM = "approval-message";
+    const ds = root.dataset;
+    const eng = q("engraving");
+    const res = q("results");
+    const mapBox = q("map");
+    const mapImg = q("map-img");
+    const latIn = q("latitude");
+    const lngIn = q("longitude");
+    const approveBtn = q("approve");
+    const confirmIn = q("confirm");
+    const proxy = ds.proxyPath || "/apps/coordinate-studio";
+    let session;
+    let product;
+    let loc;
+    let preview;
+    let step = 1;
+    let zoom = 15;
+    let mapTimer = 0;
+    let startSeq = 0;
+    let cart;
+    let drag;
 
     async function api(path, payload) {
-      const response = await fetch(`${proxyPath}/${path}`, {
-        method: "POST",
-        headers: { "content-type": "application/json", accept: "application/json" },
-        body: JSON.stringify(payload),
+      const r = await fetch(`${proxy}/${path}`, { method: "POST", headers: HDR, body: JSON.stringify(payload) });
+      const b = await r.json().catch(() => ({}));
+      if (!r.ok || !b.data) throw new Error(b.error?.code || "UNAVAILABLE");
+      return b.data;
+    }
+
+    const tpl = () => root.querySelector('input[name="templateId"]:checked');
+    const val = (n) => (root.querySelector(`[name="${n}"]`)?.value || "").trim();
+    const setApprove = () => { approveBtn.disabled = !preview?.doc?.fit || !confirmIn.checked; };
+    const getP = (templateId) => ({
+      templateId,
+      primaryText: val("primaryText"),
+      secondaryText: "",
+      dateText: val("dateText"),
+      message: val("message"),
+      fontFamily: val("fontFamily") || "serif",
+      alignment: "center",
+      fontScale: N(val("fontScale") || 1),
+      letterSpacingMm: .04,
+    });
+
+    function setStep(n, focus = true) {
+      step = n;
+      qa("step").forEach((p) => { p.hidden = N(p.dataset.csStep) !== n; });
+      qa("step-indicator").forEach((i) => {
+        const v = N(i.dataset.csStepIndicator);
+        cls(i, "is-current", v === n);
+        cls(i, "is-complete", v < n);
+        if (v === n) sa(i, "aria-current", "step");
+        else i.removeAttribute("aria-current");
       });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok || !body.data) throw new Error(body.error?.code || "SHOPIFY_STOREFRONT_UNAVAILABLE");
-      return body.data;
+      if (n === 3) updateSummary();
+      if (focus) root.querySelector(`[data-cs-step="${n}"] h3`)?.focus();
     }
 
-    function showFailure(error) {
-      status.hidden = true;
-      workspace.hidden = true;
-      fallback.hidden = false;
-      const message = by(fallback, "strong");
-      message.textContent = friendlyError(error instanceof Error ? error.message : "");
-    }
-
-    function setStep(step) {
-      currentStep = step;
-      all(root, "[data-cs-step]").forEach((panel) => {
-        panel.hidden = Number(panel.dataset.csStep) !== step;
+    function updateFields(slug) {
+      qa("field").forEach((f) => {
+        const k = f.dataset.csField[0];
+        f.hidden = !(k === "p" ? slug.endsWith("names") : k === "d" ? slug.endsWith("date") : slug[0] === "l");
       });
-      all(root, "[data-cs-step-indicator]").forEach((indicator) => {
-        const value = Number(indicator.dataset.csStepIndicator);
-        indicator.classList.toggle("is-current", value === step);
-        indicator.classList.toggle("is-complete", value < step);
-      });
-      if (step === 3) updateSummary();
-    }
-
-    function selectedTemplate() {
-      return by(root, 'input[name="templateId"]:checked');
-    }
-
-    function updateFieldVisibility(slug) {
-      const visible = {
-        primaryText: slug === "coordinates-with-names",
-        dateText: slug === "coordinates-with-date",
-        message: slug === "location-and-short-message",
-      };
-      all(root, "[data-cs-field]").forEach((field) => {
-        field.hidden = !visible[field.dataset.csField];
-      });
-    }
-
-    function designPayload() {
-      const template = selectedTemplate();
-      if (!session || !location || !template) return null;
-      const value = (name) => by(root, `[name="${name}"]`)?.value || "";
-      return {
-        sessionId: session.id,
-        sessionToken: session.accessToken,
-        location: {
-          latitude: location.latitude,
-          longitude: location.longitude,
-          coordinateFormat: value("coordinateFormat"),
-          ...(location.providerId ? { placeProvider: "mapbox", placeProviderId: location.providerId } : {}),
-          ...(location.label ? { placeLabel: location.label } : {}),
-          ...(location.address ? { placeAddress: location.address } : {}),
-        },
-        personalization: {
-          templateId: template.value,
-          primaryText: value("primaryText"),
-          secondaryText: "",
-          dateText: value("dateText"),
-          message: value("message"),
-          fontFamily: value("fontFamily"),
-          alignment: "center",
-          fontScale: Number(value("fontScale")),
-          letterSpacingMm: .04,
-        },
-      };
-    }
-
-    function renderDocument(data) {
-      latestPreview = data;
-      engraving.replaceChildren();
-      const area = data.document.engravingArea;
-      data.document.elements.forEach((item) => {
-        const element = document.createElement("span");
-        element.dataset.csElement = item.id;
-        element.textContent = item.type === "icon"
-          ? ({ heart: "♥", compass: "⌖", location: "⌾" }[item.content] || "•")
-          : item.content;
-        element.style.left = `${item.xMm / area.widthMm * 100}%`;
-        element.style.top = `${item.yMm / area.heightMm * 100}%`;
-        element.style.width = `${item.widthMm / area.widthMm * 100}%`;
-        element.style.height = `${item.heightMm / area.heightMm * 100}%`;
-        element.style.fontFamily = item.fontFamily === "serif" ? "Georgia, serif" : item.fontFamily === "condensed" ? "Arial Narrow, sans-serif" : "Arial, sans-serif";
-        element.style.fontSize = `${Math.max(8, item.fontSizeMm / area.heightMm * 85)}%`;
-        engraving.append(element);
-      });
-      validation.textContent = data.document.warnings.map((warning) => warning.message).join(" ");
-      const review = by(root, '[data-cs-next="3"]');
-      review.disabled = !data.document.fitsSafeArea;
-      approveButton.disabled = !data.document.fitsSafeArea || !allConfirmed();
-    }
-
-    async function requestPreview() {
-      const payload = designPayload();
-      if (!payload) return;
-      const sequence = ++requestSequence;
-      validation.textContent = "Checking the production-safe layout…";
-      try {
-        const data = await api("preview", payload);
-        if (sequence === requestSequence) renderDocument(data);
-      } catch (error) {
-        if (sequence === requestSequence) {
-          latestPreview = null;
-          validation.textContent = friendlyError(error instanceof Error ? error.message : "");
-          by(root, '[data-cs-next="3"]').disabled = true;
-        }
-      }
-    }
-
-    function schedulePreview() {
-      clearTimeout(previewTimer);
-      previewTimer = window.setTimeout(requestPreview, 240);
-    }
-
-    function selectPlace(place) {
-      location = place;
-      latitudeInput.value = String(place.latitude);
-      longitudeInput.value = String(place.longitude);
-      results.hidden = true;
-      by(root, '[data-cs-next="2"]').disabled = false;
-      schedulePreview();
-    }
-
-    function renderSearchResults(places) {
-      results.replaceChildren();
-      if (!places.length) {
-        const empty = document.createElement("p");
-        empty.textContent = "No places matched. Try a more specific search or enter coordinates manually.";
-        results.append(empty);
-      }
-      places.forEach((place) => {
-        const button = document.createElement("button");
-        button.type = "button";
-        const strong = document.createElement("strong");
-        strong.textContent = place.label;
-        const small = document.createElement("small");
-        small.textContent = place.address || `${place.latitude}, ${place.longitude}`;
-        button.append(strong, small);
-        button.addEventListener("click", () => selectPlace(place));
-        results.append(button);
-      });
-      results.hidden = false;
-    }
-
-    function renderTemplates(templates) {
-      templateHost.replaceChildren();
-      templates.forEach((template, index) => {
-        const label = document.createElement("label");
-        const input = document.createElement("input");
-        input.type = "radio";
-        input.name = "templateId";
-        input.value = template.id;
-        input.checked = index === 0;
-        input.dataset.slug = template.slug;
-        const copy = document.createElement("span");
-        const strong = document.createElement("strong");
-        strong.textContent = template.name;
-        const small = document.createElement("small");
-        small.textContent = template.description || "Coordinate engraving layout";
-        copy.append(strong, small);
-        label.append(input, copy);
-        templateHost.append(label);
-      });
-      const first = selectedTemplate();
-      if (first) updateFieldVisibility(first.dataset.slug);
-    }
-
-    function applyProduct(data) {
-      session = data.session;
-      product = data.product;
-      image.src = product.preview.imageUrl;
-      image.alt = product.preview.altText;
-      image.width = product.preview.widthPx;
-      image.height = product.preview.heightPx;
-      imageStage.style.aspectRatio = `${product.preview.widthPx} / ${product.preview.heightPx}`;
-      const overlay = product.preview.transform.overlay;
-      engraving.style.left = `${overlay.leftPercent}%`;
-      engraving.style.top = `${overlay.topPercent}%`;
-      engraving.style.width = `${overlay.widthPercent}%`;
-      engraving.style.height = `${overlay.heightPercent}%`;
-      engraving.style.transform = `rotate(${overlay.rotateDeg}deg)`;
-      variantName.textContent = product.variant.name;
-      renderTemplates(product.templates);
-      status.hidden = true;
-      fallback.hidden = true;
-      workspace.hidden = false;
-      setStep(1);
-    }
-
-    async function start() {
-      status.hidden = false;
-      workspace.hidden = true;
-      fallback.hidden = true;
-      cartPayload = null;
-      cartButton.hidden = true;
-      location = null;
-      latestPreview = null;
-      try {
-        applyProduct(await api("session", {
-          productId: root.dataset.productId,
-          variantId: root.dataset.variantId,
-        }));
-      } catch (error) {
-        showFailure(error);
-      }
-    }
-
-    function updateManualLocation() {
-      const latitude = Number(latitudeInput.value);
-      const longitude = Number(longitudeInput.value);
-      if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) return;
-      location = { latitude, longitude, label: "Selected coordinates", address: null };
-      by(root, '[data-cs-next="2"]').disabled = false;
-      schedulePreview();
-    }
-
-    function allConfirmed() {
-      return all(root, "[data-cs-confirm]").every((input) => input.checked);
     }
 
     function updateSummary() {
-      by(root, "[data-cs-summary-place]").textContent = location?.label || "Selected coordinates";
-      by(root, "[data-cs-summary-coordinates]").textContent = latestPreview?.formattedCoordinates || "Preview required";
-      by(root, "[data-cs-summary-template]").textContent = selectedTemplate()?.nextElementSibling?.querySelector("strong")?.textContent || "—";
-      approveButton.disabled = !latestPreview?.document?.fitsSafeArea || !allConfirmed();
+      txt("summary-place", loc?.label || "Custom coordinates");
+      txt("summary-coordinates", preview?.formatted || "—");
+      txt("summary-template", tpl()?.dataset.name || "—");
+      setApprove();
     }
 
-    search.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const query = new FormData(search).get("query");
-      if (!session || typeof query !== "string" || query.trim().length < 3) return;
-      results.hidden = false;
-      results.textContent = "Searching places…";
+    function renderPreview() {
+      const t = tpl();
+      if (!product || !loc || !t) return;
+      cart = null;
+      const formatted = fmtCoords(loc.latitude, loc.longitude, val("coordinateFormat") || "cardinal");
+      const doc = buildDoc(t.dataset.slug, getP(t.value), product.engravingArea, formatted, loc.label);
+      preview = { formatted, doc };
+
+      eng.replaceChildren(...doc.els.map(([c, css]) => {
+        const el = mk("span", c);
+        sa(el, "data-cs-element", "");
+        el.style.cssText = css;
+        return el;
+      }));
+      cls(eng, "is-live", true);
+      cls(eng, "is-overflow", !doc.fit);
+      txt("validation", doc.warns.join(" "));
+      q('next="3"').disabled = !doc.fit;
+      setApprove();
+      if (step === 3) updateSummary();
+    }
+
+    function refreshMap() {
+      if (!loc) return;
+      hide(false, "map-wrap");
+      txt("map-coords", fmtCoords(loc.latitude, loc.longitude, "compact"));
+      clearTimeout(mapTimer);
+      mapTimer = setTimeout(() => {
+        mapImg.style.transform = "";
+        mapImg.src = `${proxy}/map?lat=${loc.latitude.toFixed(6)}&lng=${loc.longitude.toFixed(6)}&z=${zoom}`;
+      }, 120);
+    }
+
+    function setLoc(next) {
+      loc = next;
+      latIn.value = `${next.latitude}`;
+      lngIn.value = `${next.longitude}`;
+      q('next="2"').disabled = false;
+      refreshMap();
+      renderPreview();
+    }
+
+    async function start() {
+      const seq = ++startSeq;
+      sa(root, BUSY, "true");
+      hide(false, "status");
+      hide(true, "workspace", "fallback", "map-wrap");
+      cart = loc = preview = null;
+      confirmIn.checked = false;
+      approveBtn.textContent = CTA;
       try {
-        renderSearchResults(await api("places", {
-          sessionId: session.id,
-          sessionToken: session.accessToken,
-          query: query.trim(),
+        const data = await api("session", { productId: ds.productId, variantId: ds.variantId });
+        if (seq !== startSeq) return;
+        session = data.session;
+        product = data.product;
+        const { preview: pr, variant, templates } = product;
+        const { overlay: o } = pr.transform;
+        const img = q("product-image");
+        img.src = pr.imageUrl;
+        img.alt = pr.altText;
+        img.width = pr.widthPx;
+        img.height = pr.heightPx;
+        img.style.objectFit = product.preview.transform.imageFit;
+        q("image-stage").style.aspectRatio = `${pr.widthPx}/${pr.heightPx}`;
+        eng.style.cssText = `left:${o.leftPercent}%;top:${o.topPercent}%;width:${o.widthPercent}%;height:${o.heightPercent}%;transform:rotate(${o.rotateDeg}deg)`;
+        txt("variant-name", variant.name);
+        q("templates").replaceChildren(...templates.map((t, i) => {
+          const inp = mk("input");
+          inp.type = "radio";
+          inp.name = "templateId";
+          inp.value = t.id;
+          inp.checked = !i;
+          inp.dataset.slug = t.slug;
+          inp.dataset.name = t.name;
+          return mk("label", "", inp, mk("span", "", mk("strong", t.name), mk("small", t.description || "Engraving")));
         }));
-      } catch (error) {
-        results.textContent = friendlyError(error instanceof Error ? error.message : "");
+        const first = tpl();
+        if (first) updateFields(first.dataset.slug);
+        hide(true, "status", "fallback");
+        hide(false, "workspace");
+        setStep(1, false);
+      } catch (e) {
+        if (seq === startSeq) {
+          hide(true, "status", "workspace");
+          hide(false, "fallback");
+          q("fallback").querySelector("strong").textContent = errMsg(e);
+        }
+      } finally {
+        if (seq === startSeq) sa(root, BUSY, "false");
+      }
+    }
+
+    on(q("search"), "submit", async (e) => {
+      e.preventDefault();
+      const query = val("query");
+      if (!session || query.length < 3) return;
+      res.hidden = false;
+      sa(res, BUSY, "true");
+      res.textContent = "Searching…";
+      try {
+        const places = await api("places", { sessionId: session.id, sessionToken: session.accessToken, query });
+        res.replaceChildren(...(places.length ? places.map((pl) => {
+          const b = mk("button", "", mk("strong", pl.label), mk("small", pl.address || `${pl.latitude}, ${pl.longitude}`));
+          b.type = "button";
+          on(b, "click", () => { res.hidden = true; zoom = 15; setLoc(pl); });
+          return b;
+        }) : [mk("p", "No matches.")]));
+      } catch (err) {
+        res.textContent = errMsg(err);
+      } finally {
+        sa(res, BUSY, "false");
       }
     });
 
-    [latitudeInput, longitudeInput].forEach((input) => input.addEventListener("input", updateManualLocation));
-    root.addEventListener("input", (event) => {
-      if (event.target.matches("[data-cs-confirm]")) {
-        approveButton.disabled = !latestPreview?.document?.fitsSafeArea || !allConfirmed();
-      } else if (currentStep === 2) schedulePreview();
-    });
-    root.addEventListener("change", (event) => {
-      if (event.target.matches('input[name="templateId"]')) updateFieldVisibility(event.target.dataset.slug);
-      if (currentStep === 2) schedulePreview();
-    });
-    all(root, "[data-cs-next]").forEach((button) => button.addEventListener("click", () => setStep(Number(button.dataset.csNext))));
-    all(root, "[data-cs-back]").forEach((button) => button.addEventListener("click", () => setStep(Number(button.dataset.csBack))));
-    retry.addEventListener("click", start);
-
-    approveButton.addEventListener("click", async () => {
-      const payload = designPayload();
-      if (!payload || !allConfirmed()) return;
-      approveButton.disabled = true;
-      approvalMessage.textContent = "Freezing the approved design…";
-      try {
-        const data = await api("approve", {
-          ...payload,
-          confirmation: { spelling: true, location: true, production: true },
-        });
-        cartPayload = data.cart;
-        approvalMessage.textContent = "Design approved. Shopify will keep the product, price, and checkout authoritative.";
-        cartButton.hidden = false;
-        cartButton.focus();
-      } catch (error) {
-        approvalMessage.textContent = friendlyError(error instanceof Error ? error.message : "");
-        approveButton.disabled = false;
+    const onPtr = (e) => {
+      const t = e.type[7];
+      if (t === "d") {
+        if (!loc || e.target.closest("button")) return;
+        mapBox.setPointerCapture(e.pointerId);
+        cls(mapBox, "is-dragging", true);
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, m: 0 };
+      } else if (drag && drag.id === e.pointerId) {
+        if (t === "m") {
+          const dx = e.clientX - drag.x;
+          const dy = e.clientY - drag.y;
+          if (M.abs(dx) > 4 || M.abs(dy) > 4) drag.m = 1;
+          if (drag.m) mapImg.style.transform = `translate(${dx}px,${dy}px)`;
+        } else if (loc) {
+          cls(mapBox, "is-dragging", false);
+          const r = mapBox.getBoundingClientRect();
+          const sc = 480 / M.max(r.width, 1);
+          const dx = (drag.m ? drag.x - e.clientX : e.clientX - r.left - r.width / 2) * sc;
+          const dy = (drag.m ? drag.y - e.clientY : e.clientY - r.top - r.height / 2) * sc;
+          drag = null;
+          const [latitude, longitude] = shiftLatLng(loc.latitude, loc.longitude, dx, dy, zoom);
+          setLoc({ ...loc, latitude, longitude, providerId: undefined });
+        }
       }
+    };
+    ["down", "move", "up"].forEach((t) => on(mapBox, `pointer${t}`, onPtr));
+
+    on(root, "click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      const d = b.dataset;
+      if (d.csNext) setStep(N(d.csNext));
+      else if (d.csBack) setStep(N(d.csBack));
+      else if (d.csZoom && loc) { zoom = M.min(18, M.max(2, zoom + (d.csZoom === "in" ? 1 : -1))); refreshMap(); }
+      else if (d.csFinish) {
+        const dark = d.csFinish === "dark";
+        cls(eng, "is-etched-dark", dark);
+        cls(eng, "is-etched-light", !dark);
+        qa("finish").forEach((o) => { cls(o, "is-active", o === b); sa(o, "aria-pressed", `${o === b}`); });
+      } else if (b.hasAttribute("data-cs-retry")) start();
     });
 
-    cartButton.addEventListener("click", async () => {
-      if (!cartPayload) return;
-      cartButton.disabled = true;
-      cartButton.textContent = "Adding to cart…";
+    on(root, "input", (e) => {
+      const t = e.target;
+      if (t === confirmIn) setApprove();
+      else if (t === latIn || t === lngIn) {
+        const lat = N(latIn.value);
+        const lng = N(lngIn.value);
+        if (N.isFinite(lat) && M.abs(lat) <= 90 && N.isFinite(lng) && M.abs(lng) <= 180) {
+          setLoc({ latitude: lat, longitude: lng, label: loc?.label || "Custom coordinates", address: null });
+        }
+      } else if (step === 2) renderPreview();
+    });
+    on(root, "change", (e) => {
+      if (e.target.name === "templateId") updateFields(e.target.dataset.slug);
+      if (step === 2) renderPreview();
+    });
+
+    on(approveBtn, "click", async () => {
+      const t = tpl();
+      if (!session || !loc || !t || !confirmIn.checked) return;
+      approveBtn.disabled = true;
       try {
-        const response = await fetch(`${window.Shopify?.routes?.root || "/"}cart/add.js`, {
+        if (!cart) {
+          approveBtn.textContent = "Approving…";
+          txt(AM, "Approving…");
+          const L = { latitude: loc.latitude, longitude: loc.longitude, coordinateFormat: val("coordinateFormat") };
+          if (loc.providerId) { L.placeProvider = "mapbox"; L.placeProviderId = loc.providerId; }
+          if (loc.label) L.placeLabel = loc.label;
+          if (loc.address) L.placeAddress = loc.address;
+          cart = (await api("approve", {
+            sessionId: session.id,
+            sessionToken: session.accessToken,
+            location: L,
+            personalization: getP(t.value),
+            confirmation: { spelling: true, location: true, production: true },
+          })).cart;
+        }
+        approveBtn.textContent = "Adding…";
+        const sr = self.Shopify?.routes?.root || "/";
+        const r = await fetch(`${sr}cart/add.js`, {
           method: "POST",
-          headers: { "content-type": "application/json", accept: "application/json" },
-          body: JSON.stringify({
-            items: [{
-              id: Number(cartPayload.variantId),
-              quantity: 1,
-              properties: cartPayload.properties,
-            }],
-          }),
+          headers: HDR,
+          body: JSON.stringify({ items: [{ id: N(cart.variantId), quantity: 1, properties: cart.properties }] }),
         });
-        if (!response.ok) throw new Error("CART_ADD_FAILED");
-        window.location.assign(`${window.Shopify?.routes?.root || "/"}cart`);
-      } catch {
-        approvalMessage.textContent = "Shopify could not add this item. Your approved design is safe; try adding it again.";
-        cartButton.disabled = false;
-        cartButton.textContent = "Add personalized item to cart";
+        if (!r.ok) throw new Error("CART");
+        location.assign(`${sr}cart`);
+      } catch (e) {
+        txt(AM, e?.message === "CART" ? "Approved. Tap again to add to cart." : errMsg(e));
+        approveBtn.disabled = false;
+        approveBtn.textContent = cart ? "Retry Add to Cart" : CTA;
       }
     });
 
-    document.addEventListener("change", (event) => {
-      const control = event.target.closest('form[action*="/cart/add"] [name="id"]');
-      if (!control || !control.value || control.value === root.dataset.variantId) return;
-      root.dataset.variantId = control.value;
-      void start();
+    const syncVariant = (id) => { if (id && id !== ds.variantId) { ds.variantId = id; void start(); } };
+    const sel = 'form[action*="/cart/add"] [name="id"]';
+    const seen = new WeakSet();
+    const watch = () => D.querySelectorAll(sel).forEach((c) => {
+      if (!seen.has(c)) { seen.add(c); obs(c, () => syncVariant(c.value), { attributes: true, attributeFilter: ["value"] }); }
     });
+    on(D, "change", (e) => { const c = e.target.closest(sel); if (c) syncVariant(c.value); });
+    watch();
+    obs(D.body, watch, { childList: true, subtree: true });
+    on(self, "popstate", () => syncVariant(new URLSearchParams(location.search).get("variant")));
 
     void start();
   }
 
-  document.querySelectorAll("[data-coordinate-studio]").forEach(createPersonalizer);
+  D.querySelectorAll("[data-coordinate-studio]").forEach(createPersonalizer);
 })();

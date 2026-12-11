@@ -57,6 +57,7 @@ describe("request rate limiting", () => {
     expect(requestRateLimitPolicies.designCreate.limit).toBeLessThan(requestRateLimitPolicies.designMutation.limit);
     expect(requestRateLimitPolicies.locationSearch.scope).toBe("location-search");
     expect(requestRateLimitPolicies.productionDownload.scope).toBe("production-download");
+    expect(requestRateLimitPolicies.shopifyPaidOrderRecovery.limit).toBeLessThanOrEqual(10);
   });
 
   it("allows the configured count and rejects the next request", async () => {

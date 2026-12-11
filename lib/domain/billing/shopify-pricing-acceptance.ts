@@ -22,11 +22,11 @@ export type ShopifyPricingAcceptanceStage = typeof shopifyPricingAcceptanceStage
 export type ShopifyPricingAcceptanceSubscription = {
   cancelAtEndOfCycle: boolean;
   items: {
-    handle: string;
+    handle: string | null;
     usage: { quantity: string } | null;
   }[];
   pendingUpdate: {
-    items: { handle: string }[];
+    items: { handle: string | null }[];
   } | null;
 };
 
@@ -86,7 +86,7 @@ export function evaluateShopifyPricingAcceptance(input: {
   }
 
   const planKey = resolveShopifyPlanKey(
-    input.subscription.items.map((item) => item.handle),
+    input.subscription.items.flatMap((item) => item.handle ? [item.handle] : []),
     input.handles,
   );
   if (!planKey) {
@@ -102,7 +102,7 @@ export function evaluateShopifyPricingAcceptance(input: {
       throw new ShopifyPricingAcceptanceError("SHOPIFY_PRICING_ACCEPTANCE_PENDING_PLAN_REQUIRED");
     }
     pendingPlanKey = resolveShopifyPlanKey(
-      input.subscription.pendingUpdate.items.map((item) => item.handle),
+      input.subscription.pendingUpdate.items.flatMap((item) => item.handle ? [item.handle] : []),
       input.handles,
     );
     if (!pendingPlanKey) {

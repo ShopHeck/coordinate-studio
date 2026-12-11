@@ -30,7 +30,8 @@ const messages: Record<string, string> = {
   PRODUCTION_STORAGE_UNAVAILABLE: "Private production storage is temporarily unavailable.",
   PRODUCTION_STORAGE_CONFLICT: "The stored production file did not match its checksum.",
   SHOPIFY_SUBSCRIPTION_REQUIRED: "An active Shopify plan is required for production exports.",
-  SHOPIFY_PLAN_LIMIT_REACHED: "The current Shopify plan does not permit this action.",
+  SHOPIFY_BILLING_SYNC_FAILED: "Shopify could not verify the plan. Refresh the verified plan and retry; no new export was created.",
+  SHOPIFY_PLAN_LIMIT_REACHED: "The included production export allowance has been reached. Choose a higher Shopify plan to continue.",
 };
 
 export function productionErrorResponse(error: unknown) {
@@ -50,7 +51,7 @@ export function productionErrorResponse(error: unknown) {
     status = code === "PRODUCTION_STORAGE_NOT_CONFIGURED" ? 503 : 502;
   } else if (error instanceof ShopifyBillingApplicationError) {
     code = error.code;
-    status = code === "SHOPIFY_PLAN_LIMIT_REACHED" ? 409 : 402;
+    status = code === "SHOPIFY_BILLING_SYNC_FAILED" ? 503 : code === "SHOPIFY_PLAN_LIMIT_REACHED" ? 409 : 402;
   }
   return Response.json(
     { error: { code, message: messages[code] ?? "The production request could not be completed." } },

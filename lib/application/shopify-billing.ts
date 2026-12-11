@@ -17,6 +17,8 @@ import {
   shopifyPlanEntitlements,
   shopifyPricingUrl,
   shopifySubscriptionStatus,
+  shopifySubscriptionAccess,
+  subscriptionHasUsageMeter,
   type ShopifyPlanHandles,
   type ShopifyEntitlementFeature,
 } from "@/lib/domain/billing/shopify-app-pricing";
@@ -41,20 +43,29 @@ export async function assertShopifyEntitlement(input: {
   tenantId: string;
   connectionId: string;
   feature: ShopifyEntitlementFeature;
+  alreadyPublished?: boolean;
+  provider?: ShopifyAppPricingProvider;
+  now?: Date;
 }) {
   const env = getServerEnv();
   if (env.SHOPIFY_BILLING_ENFORCEMENT === "off") return;
-  const [billing, counts] = await Promise.all([
-    getShopifyBillingView(input.tenantId, input.connectionId),
-    getShopifyEntitlementCounts(input.tenantId, input.connectionId),
-  ]);
+  if (env.SHOPIFY_BILLING_ENFORCEMENT === "observe") return;
+  const workspace = await getShopifyBillingWorkspace(input.tenantId, input.connectionId);
+  let billing;
+  try {
+    // Paid mutations must recheck Shopify, including cancellation and recovery.
+    billing = await synchronizeVerifiedShopifySubscription({
+      tenantId: input.tenantId,
+      shopDomain: workspace.connection.shopDomain,
+      provider: input.provider,
+      now: input.now,
+    });
+  } catch {
+    throw new ShopifyBillingApplicationError("SHOPIFY_BILLING_SYNC_FAILED");
+  }
   const currentCount = input.feature === "catalog:publish"
-    ? counts.publishedProducts
-    : input.feature === "staff:invite"
-      ? counts.staffMembers
-      : input.feature === "location:create"
-        ? counts.storeLocations
-        : 0;
+    ? Math.max(0, billing.limits.publishedProducts - (input.alreadyPublished ? 1 : 0))
+    : Number(billing.usage.quantity);
   const permitted = Boolean(
     billing.canUsePaidFeatures
     && billing.entitlements
@@ -62,13 +73,16 @@ export async function assertShopifyEntitlement(input: {
       feature: input.feature,
       entitlements: billing.entitlements,
       currentCount,
+      usageBillingActive: input.feature === "production:export"
+        ? billing.usage.meterActive
+        : false,
     }),
   );
-  if (env.SHOPIFY_BILLING_ENFORCEMENT === "observe") return;
   if (!billing.canUsePaidFeatures) {
     throw new ShopifyBillingApplicationError("SHOPIFY_SUBSCRIPTION_REQUIRED");
   }
   if (!permitted) throw new ShopifyBillingApplicationError("SHOPIFY_PLAN_LIMIT_REACHED");
+  return billing.entitlements;
 }
 
 function planHandles(): ShopifyPlanHandles {
@@ -98,13 +112,13 @@ function safePlanItems(items: Awaited<ReturnType<ShopifyAppPricingProvider["getA
 
 function safePendingUpdate(pendingUpdate: {
   billingPeriod: string;
-  items: { handle: string }[];
+  items: { handle: string | null }[];
   legacySubscriptionId: string | null;
 } | null) {
   if (!pendingUpdate) return null;
   return {
     billingPeriod: pendingUpdate.billingPeriod,
-    itemHandles: pendingUpdate.items.map((item) => item.handle),
+    itemHandles: pendingUpdate.items.flatMap((item) => item.handle ? [item.handle] : []),
     legacySubscriptionId: pendingUpdate.legacySubscriptionId,
   } as Prisma.InputJsonValue;
 }
@@ -172,10 +186,10 @@ export async function synchronizeVerifiedShopifySubscription(input: {
       subscription: null,
       verifiedAt: input.now,
     });
-    return getShopifyBillingView(input.tenantId, connection.id);
+    return getShopifyBillingView(input.tenantId, connection.id, input.now);
   }
 
-  const itemHandles = activeSubscription.items.map((item) => item.handle);
+  const itemHandles = activeSubscription.items.flatMap((item) => item.handle ? [item.handle] : []);
   const planHandle = resolveShopifyPlanKey(itemHandles, planHandles());
   if (!planHandle) {
     await recordFailure({
@@ -207,12 +221,15 @@ export async function synchronizeVerifiedShopifySubscription(input: {
     },
     verifiedAt: input.now,
   });
-  return getShopifyBillingView(input.tenantId, connection.id);
+  return getShopifyBillingView(input.tenantId, connection.id, input.now);
 }
 
-export async function getShopifyBillingView(tenantId: string, connectionId: string) {
+export async function getShopifyBillingView(tenantId: string, connectionId: string, now = new Date()) {
   const env = getServerEnv();
-  const workspace = await getShopifyBillingWorkspace(tenantId, connectionId);
+  const [workspace, counts] = await Promise.all([
+    getShopifyBillingWorkspace(tenantId, connectionId),
+    getShopifyEntitlementCounts(tenantId, connectionId),
+  ]);
   const subscription = workspace.subscription;
   const planKey = subscription?.planHandle
     ? resolveShopifyPlanKey([subscription.planHandle], planHandles())
@@ -222,8 +239,12 @@ export async function getShopifyBillingView(tenantId: string, connectionId: stri
     : null;
   const usageQuantity = Number(workspace.usage.quantity);
   const includedUsage = entitlements?.includedProductionExports ?? 0;
-  const verifiedStatus = subscription?.status === "ACTIVE" || subscription?.status === "TRIALING";
-  const canUsePaidFeatures = Boolean(verifiedStatus && entitlements);
+  const meterActive = subscriptionHasUsageMeter(
+    subscription?.planItems,
+    env.SHOPIFY_EXPORT_METER_HANDLE,
+  );
+  const verification = shopifySubscriptionAccess(subscription, now);
+  const canUsePaidFeatures = Boolean(verification.allowed && entitlements);
 
   return {
     configured: Boolean(
@@ -233,6 +254,7 @@ export async function getShopifyBillingView(tenantId: string, connectionId: stri
     ),
     enforcementMode: env.SHOPIFY_BILLING_ENFORCEMENT,
     canUsePaidFeatures,
+    verification,
     pricingUrl: env.SHOPIFY_APP_HANDLE
       ? shopifyPricingUrl(workspace.connection.shopDomain, env.SHOPIFY_APP_HANDLE)
       : null,
@@ -251,10 +273,19 @@ export async function getShopifyBillingView(tenantId: string, connectionId: stri
       syncErrorCode: subscription.syncErrorCode,
     } : null,
     entitlements,
+    limits: {
+      publishedProducts: counts.publishedProducts,
+      includedProducts: entitlements?.maxPublishedProducts ?? 0,
+      productsRemaining: Math.max(0, (entitlements?.maxPublishedProducts ?? 0) - counts.publishedProducts),
+    },
     usage: {
       quantity: workspace.usage.quantity,
       eventCount: workspace.usage.eventCount,
       included: includedUsage,
+      allowanceRemaining: Math.max(0, includedUsage - usageQuantity),
+      meterActive,
+      additionalUnitPriceMinor: entitlements?.additionalProductionExportPriceMinor ?? 0,
+      currencyCode: entitlements?.currencyCode ?? "USD",
       projectedOverageUnits: Math.max(0, usageQuantity - includedUsage),
       latestEvents: workspace.usage.latestEvents,
     },

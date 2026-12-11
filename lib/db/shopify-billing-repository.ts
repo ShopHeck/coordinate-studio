@@ -1,7 +1,6 @@
 import "server-only";
 
 import {
-  MembershipStatus,
   Prisma,
   ProductStatus,
   ShopifyAppSubscriptionStatus,
@@ -43,6 +42,21 @@ export function getShopifyBillingConnection(tenantId: string, shopDomain: string
       throw new ShopifyBillingRepositoryError("SHOPIFY_BILLING_CONNECTION_NOT_FOUND");
     }
     return connection;
+  });
+}
+
+export function getShopifyProductBillingTarget(tenantId: string, productId: string) {
+  return withPrismaRead(async (prisma) => {
+    const link = await prisma.storefrontProductLink.findFirst({
+      where: {
+        tenantId, productId, status: "ACTIVE",
+        product: { tenantId, deletedAt: null },
+        connection: { tenantId, provider: "SHOPIFY", status: "ACTIVE", disconnectedAt: null },
+      },
+      select: { connectionId: true, product: { select: { status: true } } },
+    });
+    if (!link) throw new ShopifyBillingRepositoryError("SHOPIFY_BILLING_CONNECTION_NOT_FOUND");
+    return { connectionId: link.connectionId, alreadyPublished: link.product.status === "ACTIVE" };
   });
 }
 
@@ -232,7 +246,7 @@ export function getShopifyBillingWorkspace(tenantId: string, connectionId: strin
     const usageWhere = {
       tenantId,
       storefrontConnectionId: connectionId,
-      status: { not: "DEAD_LETTER" as const },
+      status: { notIn: [ShopifyUsageEventStatus.DEAD_LETTER, ShopifyUsageEventStatus.VOIDED] },
       ...(connection.appSubscription?.currentPeriodStart
         ? { occurredAt: { gte: connection.appSubscription.currentPeriodStart } }
         : {}),
@@ -280,25 +294,15 @@ export function getShopifyEntitlementCounts(tenantId: string, connectionId: stri
       select: { id: true },
     });
     if (!connection) throw new ShopifyBillingRepositoryError("SHOPIFY_BILLING_CONNECTION_NOT_FOUND");
-    const [publishedProducts, staffMembers, storeLocations] = await Promise.all([
-      prisma.storefrontProductLink.count({
-        where: {
-          tenantId,
-          connectionId,
-          status: "ACTIVE",
-          product: { status: ProductStatus.ACTIVE, deletedAt: null },
-        },
-      }),
-      prisma.tenantMembership.count({
-        where: {
-          tenantId,
-          status: MembershipStatus.ACTIVE,
-          role: { notIn: ["CUSTOMER", "KIOSK_DEVICE"] },
-        },
-      }),
-      prisma.storeLocation.count({ where: { tenantId, isActive: true } }),
-    ]);
-    return { publishedProducts, staffMembers, storeLocations };
+    const publishedProducts = await prisma.storefrontProductLink.count({
+      where: {
+        tenantId,
+        connectionId,
+        status: "ACTIVE",
+        product: { status: ProductStatus.ACTIVE, deletedAt: null },
+      },
+    });
+    return { publishedProducts };
   });
 }
 
@@ -475,6 +479,131 @@ export function failShopifyUsageEvent(input: {
   }));
 }
 
+export function requeueShopifyUsageDeadLetters(input: {
+  meterHandle: string;
+  limit?: number;
+  requeuedAt?: Date;
+}) {
+  const requeuedAt = input.requeuedAt ?? new Date();
+  const limit = Math.min(Math.max(input.limit ?? 20, 1), 100);
+  return withPrisma((prisma) => prisma.$transaction(async (transaction) => {
+    const events = await transaction.shopifyUsageEvent.findMany({
+      where: {
+        meterHandle: input.meterHandle,
+        status: ShopifyUsageEventStatus.DEAD_LETTER,
+      },
+      orderBy: [{ occurredAt: "asc" }, { createdAt: "asc" }],
+      take: limit,
+      select: { id: true, tenantId: true, attemptCount: true },
+    });
+
+    for (const event of events) {
+      const updated = await transaction.shopifyUsageEvent.updateMany({
+        where: {
+          id: event.id,
+          tenantId: event.tenantId,
+          meterHandle: input.meterHandle,
+          status: ShopifyUsageEventStatus.DEAD_LETTER,
+        },
+        data: {
+          status: ShopifyUsageEventStatus.PENDING,
+          attemptCount: 0,
+          availableAt: requeuedAt,
+          lastAttemptAt: null,
+          deliveredAt: null,
+          providerEventId: null,
+          lastErrorCode: null,
+        },
+      });
+      if (updated.count !== 1) throw new Error("SHOPIFY_USAGE_EVENT_RECOVERY_RACE");
+      await transaction.auditLog.create({
+        data: {
+          tenantId: event.tenantId,
+          action: "SHOPIFY_USAGE_EVENT_REQUEUED",
+          entityType: "ShopifyUsageEvent",
+          entityId: event.id,
+          metadata: {
+            meterHandle: input.meterHandle,
+            previousAttemptCount: event.attemptCount,
+            reason: "PROVIDER_METER_REPAIRED",
+          },
+        },
+      });
+    }
+
+    return { requeued: events.length, meterHandle: input.meterHandle };
+  }));
+}
+
+export function voidShopifyUsageEventsForShop(input: {
+  shopDomain: string;
+  meterHandle: string;
+  reason: "NON_BILLABLE_APP_AUTHORITY";
+  voidedAt?: Date;
+}) {
+  const voidedAt = input.voidedAt ?? new Date();
+  return withPrisma((prisma) => prisma.$transaction(async (transaction) => {
+    const connection = await transaction.storefrontConnection.findFirst({
+      where: {
+        provider: StorefrontProvider.SHOPIFY,
+        shopDomain: input.shopDomain,
+      },
+      select: { id: true, tenantId: true },
+    });
+    if (!connection) throw new ShopifyBillingRepositoryError("SHOPIFY_BILLING_CONNECTION_NOT_FOUND");
+
+    const events = await transaction.shopifyUsageEvent.findMany({
+      where: {
+        tenantId: connection.tenantId,
+        storefrontConnectionId: connection.id,
+        meterHandle: input.meterHandle,
+        status: {
+          in: [
+            ShopifyUsageEventStatus.PENDING,
+            ShopifyUsageEventStatus.RETRY_WAIT,
+            ShopifyUsageEventStatus.DEAD_LETTER,
+          ],
+        },
+      },
+      select: { id: true, status: true, attemptCount: true },
+    });
+
+    for (const event of events) {
+      const updated = await transaction.shopifyUsageEvent.updateMany({
+        where: {
+          id: event.id,
+          tenantId: connection.tenantId,
+          status: event.status,
+        },
+        data: {
+          status: ShopifyUsageEventStatus.VOIDED,
+          availableAt: voidedAt,
+          deliveredAt: null,
+          providerEventId: null,
+          lastErrorCode: input.reason,
+        },
+      });
+      if (updated.count !== 1) throw new Error("SHOPIFY_USAGE_EVENT_VOID_RACE");
+      await transaction.auditLog.create({
+        data: {
+          tenantId: connection.tenantId,
+          action: "SHOPIFY_USAGE_EVENT_VOIDED",
+          entityType: "ShopifyUsageEvent",
+          entityId: event.id,
+          metadata: {
+            meterHandle: input.meterHandle,
+            previousStatus: event.status,
+            previousAttemptCount: event.attemptCount,
+            reason: input.reason,
+          },
+        },
+      });
+    }
+
+    return { voided: events.length, meterHandle: input.meterHandle };
+  }));
+}
+
 export function listShopifySubscriptionsDueForSync(input?: {
   now?: Date;
   staleMinutes?: number;
@@ -490,6 +619,7 @@ export function listShopifySubscriptionsDueForSync(input?: {
       externalShopId: { not: null },
       OR: [
         { appSubscription: null },
+        { appSubscription: { status: ShopifyAppSubscriptionStatus.SYNC_ERROR } },
         { appSubscription: { lastSyncAttemptAt: { lte: cutoff } } },
       ],
     },

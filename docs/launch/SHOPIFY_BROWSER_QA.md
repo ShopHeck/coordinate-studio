@@ -6,6 +6,43 @@
 
 **Data rule:** Synthetic fixtures only
 
+## Review-store replay update — August 11, 2026
+
+- The rights-safe `Personalized Coordinate Cuff Bracelet` is active in the
+  review store and published in Coordinate Studio with an approved immutable
+  render.
+- Product setup reports `2 imported · 2 ready`; the existing approved product
+  remains intact.
+- A fresh storefront request reaches Shopify's password gate. The password was
+  not inspected, copied, or committed. The protected submission instructions
+  must carry the current storefront URL and password before the buyer-flow row
+  can pass.
+
+## Product-page corrective replay — August 12, 2026
+
+- A review-store storefront preview exposed two release-candidate defects: the
+  product-information column was narrower than the browser viewport breakpoint,
+  which let the two-column personalizer overflow, and the bracelet overlay sat
+  across the curved upper edge instead of the flat engraving face.
+- The theme extension now uses inline-size container queries, allows both grid
+  tracks to shrink to zero, keeps the proof in normal flow, and applies the
+  immutable render profile's declared `imageFit`. Contract tests prohibit the
+  prior fixed 320 px control track.
+- The review-store bracelet now has a newly approved, audit-noted render profile
+  using left 21%, top 49%, width 58%, height 13%, and zero rotation against the
+  same immutable source image. The merchant calibration UI also has accessible
+  0.5% nudge controls for future fine alignment.
+- Shopify staging version `coordinate-studio-staging-responsive-rc`
+  (`1086120198145`) and production version
+  `coordinate-studio-production-responsive-rc` (`1086124490753`) carry the same
+  theme-extension repair. The source quality gate and all 31 authenticated
+  staging submission checks pass.
+- Fresh review-store playback loaded the new extension URL, the new 21/49/58/13
+  registration, `container-type: inline-size`, normal-flow proof, zero document
+  overflow, and a vertically stacked 319 px storefront layout. The imported
+  source image is still identical to the product gallery image. Cart, paid
+  snapshot, and operator replay remain open.
+
 ## Accepted checks
 
 | Surface | Viewport | Result | Evidence |

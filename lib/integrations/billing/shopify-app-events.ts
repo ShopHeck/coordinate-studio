@@ -11,7 +11,8 @@ import {
 
 const tokenResponseSchema = z.object({
   access_token: z.string().min(20),
-  expires_in: z.number().int().positive(),
+  token_type: z.string().max(40).optional(),
+  expires_in: z.number().int().positive().optional(),
   scope: z.string().optional(),
 });
 
@@ -81,8 +82,28 @@ async function accessToken() {
   if (!response.ok) {
     throw new ShopifyAppEventsProviderError("SHOPIFY_APP_EVENTS_UNAVAILABLE");
   }
-  const parsed = tokenResponseSchema.safeParse(await response.json().catch(() => null));
+  const responseText = await response.text().catch(() => "");
+  let responseBody: unknown = null;
+  try {
+    responseBody = responseText ? JSON.parse(responseText) : null;
+  } catch {
+    responseBody = null;
+  }
+  const parsed = tokenResponseSchema.safeParse(responseBody);
   if (!parsed.success) {
+    const responseRecord = responseBody && typeof responseBody === "object" && !Array.isArray(responseBody)
+      ? responseBody as Record<string, unknown>
+      : null;
+    console.error("shopify_app_events.token_response_invalid", {
+      status: response.status,
+      contentType: response.headers.get("content-type")?.slice(0, 80) ?? null,
+      bodyLength: responseText.length,
+      bodyType: Array.isArray(responseBody) ? "array" : typeof responseBody,
+      bodyKeys: responseRecord ? Object.keys(responseRecord).sort().slice(0, 12) : [],
+      accessTokenType: responseRecord ? typeof responseRecord.access_token : "missing",
+      expiresInType: responseRecord ? typeof responseRecord.expires_in : "missing",
+      scopeType: responseRecord ? typeof responseRecord.scope : "missing",
+    });
     throw new ShopifyAppEventsProviderError("SHOPIFY_APP_EVENTS_RESPONSE_INVALID");
   }
   if (
@@ -93,7 +114,7 @@ async function accessToken() {
   }
   cachedToken = {
     value: parsed.data.access_token,
-    expiresAt: now + parsed.data.expires_in * 1_000,
+    expiresAt: now + (parsed.data.expires_in ?? 300) * 1_000,
   };
   return cachedToken.value;
 }
@@ -146,8 +167,27 @@ export const shopifyAppEventsProvider: ShopifyAppEventsProvider = {
     if (response.status !== 202) {
       throw new ShopifyAppEventsProviderError("SHOPIFY_APP_EVENTS_UNAVAILABLE");
     }
-    const parsed = eventResponseSchema.safeParse(await response.json().catch(() => null));
+    const responseText = await response.text().catch(() => "");
+    let responseBody: unknown = null;
+    try {
+      responseBody = responseText ? JSON.parse(responseText) : null;
+    } catch {
+      responseBody = null;
+    }
+    const parsed = eventResponseSchema.safeParse(responseBody);
     if (!parsed.success || !parsed.data.success) {
+      const responseRecord = responseBody && typeof responseBody === "object" && !Array.isArray(responseBody)
+        ? responseBody as Record<string, unknown>
+        : null;
+      console.error("shopify_app_events.response_invalid", {
+        status: response.status,
+        contentType: response.headers.get("content-type")?.slice(0, 80) ?? null,
+        bodyLength: responseText.length,
+        bodyType: Array.isArray(responseBody) ? "array" : typeof responseBody,
+        bodyKeys: responseRecord ? Object.keys(responseRecord).sort().slice(0, 12) : [],
+        successType: responseRecord ? typeof responseRecord.success : "missing",
+        errorType: responseRecord ? typeof responseRecord.error : "missing",
+      });
       throw new ShopifyAppEventsProviderError("SHOPIFY_APP_EVENTS_RESPONSE_INVALID");
     }
     return {

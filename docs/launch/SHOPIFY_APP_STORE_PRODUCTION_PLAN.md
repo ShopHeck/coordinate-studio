@@ -138,7 +138,17 @@ The work is ordered by dependency. Do not begin listing production or submit for
 
 **Acceptance:** Duplicate/reordered events create one job; wrong-shop or unknown design references create no production output and surface a reviewable issue.
 
-**Implementation status (Sprint 10):** the reducer, minimal config subscription, immutable order/item projection, manual review queue, schema-v2 production export compatibility, RLS, and two-store database acceptance are complete. The Partner-owned public app and dedicated review store now also pass the updated merchant grant, real Shopify test checkout, successful signed paid-order delivery, and exactly one queued job without copied buyer identity/address data. Operator SVG/QC closeout remains. Shopify's full protected-data review is still incomplete and must not be attested until the privacy, retention, merchant-agreement, and compliance controls in the later launch sprints exist. Cancellation/refund topics are deliberately not subscribed until their reducers can preserve completed history and route active work to review.
+**Implementation status (updated August 1, 2026):** the reducer, minimal config
+subscription, immutable order/item projection, schema-v2 production export,
+RLS, and two-store acceptance are complete. The public app/review store pass a
+real Shopify test checkout, signed paid-order delivery, and one queued job
+without copied buyer identity/address data. The staging embedded app now exposes
+the full private SVG/QC state machine without a second login; a real paid-job
+closeout remains evidence work. Cancellation/refund reducers are implemented
+and subscribed in staging. The protected-data questionnaire is truthfully saved
+at 9/9 with no Level 2 identifying fields requested, but Shopify approval, real
+compliance delivery, recovery evidence, and legal review remain submission
+gates.
 
 ### Milestone 5 — Shopify billing and entitlements
 
@@ -147,7 +157,9 @@ The work is ordered by dependency. Do not begin listing production or submit for
 - Configure Starter, Studio, and Scale plans in Shopify App Pricing.
 - Add active-subscription synchronization and verified plan handles.
 - Implement upgrade, downgrade, cancel, reinstall, past-due, and trial-expiration behavior.
-- Add server-enforced feature entitlements for products, staff, locations/kiosk, and usage.
+- Add server-enforced v1 feature entitlements for published products and usage.
+  Staff-seat, multi-location, and kiosk entitlements remain post-launch work and
+  must not appear in the v1 listing or hosted plan descriptions.
 - Add an idempotent usage ledger keyed to the production export—not a browser action—and send App Events only after the internal commit.
 - Show current plan, included usage, consumed usage, and projected overage inside the embedded app.
 - Keep Stripe only for direct/non-Shopify Coordinate Studio business; never use it for public Shopify app charges.
@@ -158,10 +170,11 @@ The work is ordered by dependency. Do not begin listing production or submit for
 plan-handle mapping, embedded plan/usage visibility, server entitlement gates,
 the export-keyed usage ledger, leased App Events dispatcher, bounded retries,
 dead letters, and periodic canonical reconciliation are implemented. The
-approved public Starter, Studio, and Scale recurring plans, prices, 14-day
-trials, `/shopify` redirects, monthly default, and factual listing disclosures
-are saved in Shopify. Shopify's generic event-handle creation error still
-blocks the `production_ready_export` meter and graduated usage tiers.
+the approved $39/$99/$249 public Starter, Studio, and Scale recurring prices
+and 50/300/1,500 listing disclosures are now saved in Shopify and implemented
+locally with a meter-aware hard-cap fallback. Shopify's generic event-handle
+creation error still blocks the `production_ready_export` meter and revised
+graduated usage tiers.
 Staging/production Partner authority, real upgrade/downgrade/cancel acceptance,
 billable Dev Dashboard event evidence, and production `enforce` mode remain
 open. `observe` is intentional until those external gates pass.
@@ -215,10 +228,14 @@ remain before this milestone can pass.
 
 **Acceptance:** Reviewer completes the journey without 4xx/5xx/redirect loops, hidden setup, unsupported claims, or staff intervention.
 
-**Sprint 12 status:** Accurate v1-only listing copy, the screenshot contract,
-deterministic reviewer instructions, screencast sequence, staged evidence table,
-infrastructure preflight, and fail-closed strict preflight are editable project
-files. Actual screenshots/video, secure review credentials, pricing-form entry,
+**Sprint 12 status (updated 2026-08-01):** Accurate v1-only listing copy,
+five discovery terms, web-search title/description, five detailed capabilities,
+six-point public plan comparisons, screenshot alt text, the 1600×900 media brief,
+timestamped reviewer screencast, staged evidence table, infrastructure preflight,
+and fail-closed strict preflight are editable project files. Shopify saved and
+reloaded the optimized textual listing. New public FAQ, setup-guide, changelog,
+robots, and sitemap routes are implemented locally. Final deployment of those
+resources, release-candidate screenshots/video, secure review credentials,
 Shopify automated checks, and final submission remain external acceptance.
 
 ## Recommended delivery sequence

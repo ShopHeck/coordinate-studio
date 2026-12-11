@@ -5,6 +5,8 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 import { config } from "dotenv";
 
+import { prismaPgConfig } from "@/lib/db/connection";
+
 config({ path: ".env.local", quiet: true });
 config({ quiet: true });
 
@@ -14,7 +16,7 @@ if (!connectionString || !clientSecret) {
   throw new Error("Database and Shopify configuration are required for the privacy flow.");
 }
 
-const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+const prisma = new PrismaClient({ adapter: new PrismaPg(prismaPgConfig(connectionString)) });
 const runId = crypto.randomUUID();
 const webhookId = `privacy-flow-${runId}`;
 const customerRedactWebhookId = `${webhookId}-customer-redact`;
@@ -87,6 +89,20 @@ try {
   assert.equal(accepted.status, 200);
   assert.equal(acceptedBody.data?.requestStatus, "COMPLETED");
   assert.equal(acceptedBody.data?.disposition, "no_matching_data");
+
+  const cliSampleBody = JSON.stringify({
+    shop_id: shopNumericId,
+    shop_domain: "{shop}.myshopify.com",
+    orders_requested: [],
+    customer: { id: `8${Date.now() + 2}` },
+    data_request: { id: `9${Date.now() + 2}` },
+  });
+  const cliSample = await POST(privacyRequest({
+    body: cliSampleBody,
+    shopDomain: connection.shopDomain,
+    webhookExternalId: `${webhookId}-cli-sample`,
+  }));
+  assert.equal(cliSample.status, 200);
 
   const stored = await prisma.webhookEvent.findUnique({
     where: { provider_externalId: { provider: "shopify", externalId: webhookId } },
@@ -175,6 +191,7 @@ try {
     rawCustomerPayloadNotStored: true,
     customerRedactionAccepted: true,
     shopCredentialsAndIdentityRedacted: true,
+    shopifyCliSampleAccepted: true,
   }));
 } finally {
   if (tenantId) {

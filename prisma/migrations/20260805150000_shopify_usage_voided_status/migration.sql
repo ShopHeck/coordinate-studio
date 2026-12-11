@@ -1,0 +1,1 @@
+ALTER TYPE "ShopifyUsageEventStatus" ADD VALUE IF NOT EXISTS 'VOIDED';

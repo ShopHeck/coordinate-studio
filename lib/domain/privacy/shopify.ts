@@ -60,10 +60,20 @@ export function parseShopifyPrivacyJson(rawBody: string) {
 export function normalizeShopifyPrivacyRequest(
   topicInput: string,
   payloadInput: unknown,
+  options?: { trustedShopDomain?: string },
 ): NormalizedShopifyPrivacyRequest {
   const topic = shopifyPrivacyTopicSchema.parse(topicInput);
+  const payloadWithTrustedSampleDomain = (
+    options?.trustedShopDomain
+    && payloadInput !== null
+    && typeof payloadInput === "object"
+    && !Array.isArray(payloadInput)
+    && Reflect.get(payloadInput, "shop_domain") === "{shop}.myshopify.com"
+  )
+    ? { ...payloadInput, shop_domain: options.trustedShopDomain }
+    : payloadInput;
   if (topic === "customers/data_request") {
-    const payload = dataRequestSchema.parse(payloadInput);
+    const payload = dataRequestSchema.parse(payloadWithTrustedSampleDomain);
     return {
       topic,
       shopId: payload.shop_id,
@@ -74,7 +84,7 @@ export function normalizeShopifyPrivacyRequest(
     };
   }
   if (topic === "customers/redact") {
-    const payload = customerRedactSchema.parse(payloadInput);
+    const payload = customerRedactSchema.parse(payloadWithTrustedSampleDomain);
     return {
       topic,
       shopId: payload.shop_id,
@@ -84,7 +94,7 @@ export function normalizeShopifyPrivacyRequest(
       externalOrderIds: payload.orders_to_redact.map((id) => `gid://shopify/Order/${id}`),
     };
   }
-  const payload = shopRedactSchema.parse(payloadInput);
+  const payload = shopRedactSchema.parse(payloadWithTrustedSampleDomain);
   return {
     topic,
     shopId: payload.shop_id,

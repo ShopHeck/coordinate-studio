@@ -1,0 +1,80 @@
+{
+  "locale": "en",
+  "appName": "Coordinate Studio",
+  "category": "Selling products / Custom products / Custom products - Other",
+  "introduction": "Live engraving previews with map pin-drop, Studio Proof Plates, and batch laser-ready SVG exports.",
+  "details": "Turn your jewelry, leather, or keepsake store into a live engraving studio. Shoppers search a place or drop a map pin, pick a layout and etched finish, and preview their exact engraving on your product before adding to cart. No blank product photos? Upload private blanks or generate Studio Proof Plates in seconds. When an order is paid, review the inline mm-accurate proof and batch-download laser-ready SVGs in one ZIP—no manual file prep.",
+  "features": [
+    "Live engraving previews with map pin-drop and dark/light etched finishes",
+    "Visual drag-and-resize calibration with quick presets for jewelry & keepsakes",
+    "Upload private blank photos or generate Studio Proof Plates in 8 shapes",
+    "Single-step Approve & Add to Cart with clean order line-item properties",
+    "Inline mm-accurate SVG proofs and one-click batch ZIP downloads for lasers"
+  ],
+  "discovery": {
+    "subtitle": "Live engraving previews, map pin-drop & batch laser SVGs",
+    "searchTerms": [
+      "custom engraving",
+      "laser engraving svg",
+      "engraving preview",
+      "coordinate jewelry",
+      "product personalizer"
+    ],
+    "webTitle": "Coordinate Studio: Live Engraving Previews & Laser SVGs",
+    "webMetaDescription": "Add live engraving previews, map pin-drop coordinates, Studio Proof Plates, and one-click batch laser SVG ZIP exports to your personalized products."
+  },
+  "integrations": ["Mapbox"],
+  "requirements": {
+    "onlineStore": true,
+    "merchantUiLanguages": ["English"],
+    "geographicRestrictions": []
+  },
+  "featureMediaAltText": "Bracelet engraving preview with calibration controls",
+  "desktopScreenshotAltText": [
+    "Import products and calibrate engraving areas",
+    "Shopper location personalization and engraving preview",
+    "Paid design production queue and SVG quality checks"
+  ],
+  "pricing": {
+    "starter": {
+      "displayName": "Starter",
+      "features": [
+        "10 personalized products",
+        "50 ready SVG exports",
+        "Map pin-drop & live engraving preview",
+        "Studio proof plates & blank uploads",
+        "Inline mm-accurate SVG proofs",
+        "One-click batch SVG ZIP downloads"
+      ]
+    },
+    "studio": {
+      "displayName": "Studio",
+      "features": [
+        "50 personalized products",
+        "300 ready SVG exports",
+        "Map pin-drop & live engraving preview",
+        "Studio proof plates & blank uploads",
+        "Inline mm-accurate SVG proofs",
+        "One-click batch SVG ZIP downloads"
+      ]
+    },
+    "scale": {
+      "displayName": "Scale",
+      "features": [
+        "250 personalized products",
+        "1,500 ready SVG exports",
+        "Map pin-drop & live engraving preview",
+        "Studio proof plates & blank uploads",
+        "Inline mm-accurate SVG proofs",
+        "One-click batch SVG ZIP downloads"
+      ]
+    }
+  },
+  "resources": {
+    "support": "https://studio.ourcoordinates.com/support",
+    "privacy": "https://studio.ourcoordinates.com/privacy",
+    "faq": "https://studio.ourcoordinates.com/faq",
+    "tutorial": "https://studio.ourcoordinates.com/merchant-setup",
+    "changelog": "https://studio.ourcoordinates.com/changelog"
+  }
+}

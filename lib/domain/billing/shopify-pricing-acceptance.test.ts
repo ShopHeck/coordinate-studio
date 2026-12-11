@@ -88,4 +88,16 @@ describe("Shopify App Pricing live acceptance expectations", () => {
       code: "SHOPIFY_PRICING_ACCEPTANCE_PLAN_MISMATCH",
     }));
   });
+
+  it("ignores nullable provider handles while still requiring one exact plan handle", () => {
+    expect(evaluateShopifyPricingAcceptance({
+      stage: "refresh",
+      subscription: {
+        ...activeStudio,
+        items: [{ handle: null, usage: null }, ...activeStudio.items],
+      },
+      handles,
+      expectedPlan: "studio",
+    })).toMatchObject({ planKey: "studio" });
+  });
 });

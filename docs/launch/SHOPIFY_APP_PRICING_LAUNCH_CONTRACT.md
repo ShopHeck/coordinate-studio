@@ -1,10 +1,11 @@
 # Shopify App Pricing launch contract
 
 **Prepared:** July 31, 2026
+**Revised:** August 5, 2026
 
 **Authority:** Shopify App Pricing for public app `403999752193`
 
-**Status:** Owner-approved recurring plans created; usage meter blocked by Shopify
+**Status:** Exact recurring plans and usage meter saved; final billable-event acceptance remains open during the review-store trial
 
 ## Verified account state
 
@@ -32,49 +33,105 @@ saved. The editor then returned `Error saving plan` when the unsaved meter was
 attached. The incomplete meter draft was removed before the recurring plan was
 saved, so no public plan currently implies that overage billing is active.
 
+On August 1, the owner approved a profitability revision to $39, $99, and $249
+per month, with 50, 300, and 1,500 included exports and additional-export rates
+of $0.35, $0.25, and $0.15. The repository now treats those exact terms as the
+launch contract. All three Shopify-hosted recurring prices were saved and then
+verified after reload; the English listing disclosures were also updated and
+verified at 50, 300, and 1,500 included exports. The exact export meter was
+retried after the price changes and Shopify returned `Error creating event
+handle` again, so the additional-export rates are still not active.
+
+The account state was reverified on August 3. All three recurring prices and
+trials remain correct. A fresh Starter-plan attempt used invoice name
+`Ready SVG export` and exact handle `production_ready_export`; Shopify again
+returned `Error creating event handle` before any included units or rates could
+be saved. The recurring plan was left unchanged, billing remains in `observe`,
+and the credential-free escalation documented in
+`SHOPIFY_APP_PRICING_SUPPORT_ESCALATION_2026-08-03.md` is now with a live
+Shopify Partner Support advisor. The advisor was asked to preserve the exact
+plans and handle and to provide a case/reference number.
+
+On August 5, Support ticket `69353522` restored meter creation. The exact
+`production_ready_export` meter with invoice label `Ready SVG export` was saved
+on all approved plans. A real production SVG event received HTTP 202 from App
+Events, but the matching asynchronous App Billing Event returned
+`PERIOD_CLOSED`: the review store's 14-day trial has no current billing cycle.
+Four diagnostic events were audit-voided and excluded from usage. Enforcement
+remains in `observe` until a no-trial review-store-only acceptance contract, or
+the end of the current trial, produces both the transport receipt and a
+successful billing event. The approved public plan prices and trials must not
+be changed merely to make this test pass.
+
 ## Recommended v1 plans
 
 Launch with monthly billing only. This keeps the first lifecycle rehearsal
 small and avoids mixing a yearly-only contract with usage that Shopify bills on
 a monthly cycle.
 
-| Plan | Monthly price | Trial | Published products | Staff | Locations | Kiosk | Included ready SVG exports | Additional export |
-| --- | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: |
-| Starter | $29 USD | 14 days | 3 | 1 | 1 | No | 50/month | $0.20 USD |
-| Studio | $79 USD | 14 days | 25 | 5 | 3 | Yes | 500/month | $0.10 USD |
-| Scale | $199 USD | 14 days | 100 | 25 | 10 | Yes | 2,500/month | $0.05 USD |
+| Plan | Monthly price | Trial | Published products | Included ready SVG exports | Additional export |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Starter | $39 USD | 14 days | 3 | 50/month | $0.35 USD |
+| Studio | $99 USD | 14 days | 25 | 300/month | $0.25 USD |
+| Scale | $249 USD | 14 days | 100 | 1,500/month | $0.15 USD |
 
-The product, staff, location, kiosk, and included-export limits already match
-the server-owned entitlements in `lib/domain/billing/shopify-app-pricing.ts`.
-Recurring price and trial now match the Shopify-owned contract. Included usage
-and overage rates remain pending Shopify-owned commercial configuration and
-must be compared manually before their eventual save.
+The price, trial, published-product, included-export, and overage terms are
+centralized in integer minor units in
+`lib/domain/billing/shopify-app-pricing.ts`. The revised recurring prices and
+source disclosures are locked. On August 11, all three hosted plan feature
+descriptions were changed to the six factual v1 features and verified after a
+fresh merchant-facing reload without changing price, trial, allowance, or
+additional-export rates.
+
+Staff seats, store-location allowances, and kiosk mode are intentionally absent
+from the v1 public contract. Their interfaces and plan enforcement are not part
+of this release candidate, so they must not appear in hosted plan descriptions,
+listing copy, screenshots, or reviewer narration.
+
+Enterprise remains a sales-assisted future tier, not a fourth public launch
+plan. Keep the first App Store submission to three exact self-serve plans; add
+an Enterprise contract only after Shopify billing, multi-store entitlements,
+support terms, and real unit economics are defined.
 
 ## Plan configuration contract
 
-The following recurring configuration is complete for every public plan in
+The following revised recurring configuration is saved for every public plan in
 **Pricing details → Manage → Public plans**:
 
 1. Select monthly recurring billing.
 2. Enter the approved monthly price and a 14-day free trial.
 3. Use `/shopify` as the welcome link.
-4. Save the billing model, then add the English display name and these factual
-   top features:
-   - Starter: 3 personalized products; 50 ready SVG exports; one location.
-   - Studio: 25 personalized products; 500 ready SVG exports; kiosk mode.
-   - Scale: 100 personalized products; 2,500 ready SVG exports; 10 locations.
+4. Save the billing model, then add the English display name and the six
+   factual features locked in `shopify-app-store-listing.en.json`:
+   - Starter: 3 personalized products; 50 ready SVG exports; shopper engraving
+     previews; production job workspace; private SVG files and quality checks.
+     Add paid design snapshots as the sixth feature.
+   - Studio: 25 personalized products; 300 ready SVG exports; shopper engraving
+     previews; production job workspace; private SVG files and quality checks.
+     Add paid design snapshots as the sixth feature.
+   - Scale: 100 personalized products; 1,500 ready SVG exports; shopper
+     engraving previews; production job workspace; private SVG files and quality
+     checks; paid design snapshots.
 5. Record Shopify's actual plan/item handles. Map them to
    `SHOPIFY_STARTER_PLAN_HANDLE`, `SHOPIFY_STUDIO_PLAN_HANDLE`, and
    `SHOPIFY_SCALE_PLAN_HANDLE` only through the approved secret-management
    workflow. Do not infer handles from display names.
 6. Do not select approval to charge outside Shopify Billing.
 
-The remaining billing-model work is to add the
-`production_ready_export` usage meter and configure the included units and
-additional-export rates exactly as approved above after Shopify resolves the
-meter-creation error. The plan handles are non-secret account identifiers, but
-the runtime mappings must still be promoted through the approved
-secret-management workflow before public-plan lifecycle acceptance.
+The exact `production_ready_export` meter now exists with the approved included
+units and additional-export rates. The plan handles are non-secret account
+identifiers, but the runtime mappings still move only through the approved
+secret-management workflow. Billable-event acceptance remains separate from
+configuration and requires a valid current billing cycle plus a successful App
+Billing Event.
+
+Until the verified Partner subscription contains that exact usage meter,
+production enforcement treats the included export count as a hard allowance.
+After Shopify verifies the meter, exports beyond the allowance remain available
+and are delivered through the existing idempotent App Events ledger. Production
+must remain in `observe` during rehearsal and must not launch publicly until
+the full billing contract passes and Production is deliberately set to
+`enforce`.
 
 Shopify permits an organization-owned development store to select every plan
 at an effective recurring and usage price of $0. That contract is still real

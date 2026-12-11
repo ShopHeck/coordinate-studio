@@ -33,6 +33,15 @@ Primitives own semantics, focus, keyboard behavior, disabled/loading states, and
 
 `MagicLinkForm` is the only browser-facing Supabase auth component. It requests a one-time email link and never performs project transfer itself; claiming is a separate server-authorized action. It preserves the standalone Shopify development return path. The embedded public-app boundary authenticates with Shopify session tokens before loading merchant data and does not use this form.
 
+## Merchant acquisition and setup
+
+| Composition | Responsibility | Key contract |
+| --- | --- | --- |
+| `MerchantHeader` | Workflow, plan, setup-guide, and Shopify installation navigation | Public listing URL from the shared merchant offer; separate from existing customer navigation |
+| Merchant homepage | Explain personalization and reviewed SVG workflow, show approved prices and trial/usage disclosures | Prices derive from existing billing entitlements; example preview explicitly labeled; no invented testimonials or outcomes |
+| Merchant setup guide | First-product instructions, theme-placement check, safe testing, private SVG review, and troubleshooting | Public guidance only; never requests credentials or claims to operate the laser |
+| Embedded setup checklist | Show completed, actionable, blocked, and unverified setup stages | Read-only server-derived store-scoped evidence from `/api/v1/shopify/onboarding`; no completion fabricated from button clicks; current theme placement remains manual |
+
 ## Operator compositions
 
 | Component | Responsibility | Status |
@@ -50,7 +59,7 @@ Primitives own semantics, focus, keyboard behavior, disabled/loading states, and
 | Queue filters | Server-backed status/search/assignee filters | Sprint 6 enhancement |
 | `ShopifyCatalogManager` | Standalone development OAuth/reconnect, live provider search/selection, import status, draft readiness | Implemented and retained for development/regression coverage |
 | `ShopifyCalibrationStudio` | Imported product/variant calibration against immutable source media, material/templates, physical geometry, bounded transform, approval, readiness, publication | Shopify 8 implemented on `/dashboard/products`; the embedded `/shopify` client provides the same workflow through App Bridge |
-| `ShopifyBillingSummary` | Verified plan, billing state, included/committed export usage, projected overage units, Shopify-hosted plan link, and explicit refresh | Implemented in embedded `/shopify`; Partner API state remains the only authority |
+| `ShopifyBillingSummary` | Verified plan, billing state, included/committed export usage, projected overage units, Shopify-hosted plan link, and explicit refresh | Implemented in embedded `/shopify`; saved details render before an automatic refresh and remain explicitly unverified on refresh failure. Initial failures replace loading placeholders with retry guidance. Fixed-category diagnostics exclude response bodies and credentials. Partner API state remains the only authority |
 
 ## Shopify storefront extension
 

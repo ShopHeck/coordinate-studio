@@ -29,28 +29,31 @@
     <figure class="cs-personalizer__proof">
       <div class="cs-personalizer__image-stage" data-cs-image-stage>
         <img data-cs-product-image alt="" width="900" height="900" loading="lazy">
-        <div class="cs-personalizer__engraving" data-cs-engraving aria-hidden="true">
+        <div class="cs-personalizer__engraving is-etched-dark" data-cs-engraving aria-hidden="true">
           <span data-cs-preview-placeholder>Your coordinates appear here</span>
         </div>
       </div>
       <figcaption>
-        <span>Approved product render</span>
+        <div class="cs-personalizer__finish" role="group" aria-label="Preview finish">
+          <button type="button" class="is-active" data-cs-finish="dark" aria-pressed="true">Dark etched</button>
+          <button type="button" data-cs-finish="light" aria-pressed="false">Light etched</button>
+        </div>
         <strong data-cs-variant-name>{{ current_variant.title | escape }}</strong>
       </figcaption>
     </figure>
 
     <div class="cs-personalizer__controls">
       <nav class="cs-personalizer__steps" aria-label="Personalization steps">
-        <span class="is-current" data-cs-step-indicator="1"><b>1</b> Place</span>
+        <span class="is-current" data-cs-step-indicator="1" aria-current="step"><b>1</b> Place</span>
         <span data-cs-step-indicator="2"><b>2</b> Style</span>
         <span data-cs-step-indicator="3"><b>3</b> Approve</span>
       </nav>
 
-      <section class="cs-personalizer__panel" data-cs-step="1">
+      <section class="cs-personalizer__panel" data-cs-step="1" aria-labelledby="cs-place-heading-{{ block.id }}">
         <div class="cs-personalizer__panel-heading">
           <small>Meaningful place</small>
-          <h3>Where did it happen?</h3>
-          <p>Search a place or enter the exact coordinates.</p>
+          <h3 id="cs-place-heading-{{ block.id }}" tabindex="-1">Where did it happen?</h3>
+          <p>Search a place, drop the pin on the exact spot, or enter coordinates.</p>
         </div>
         <form class="cs-personalizer__search" data-cs-search>
           <label for="cs-place-{{ block.id }}">Address, landmark, or place</label>
@@ -59,7 +62,23 @@
             <button type="submit">Find place</button>
           </div>
         </form>
-        <div class="cs-personalizer__results" data-cs-results hidden></div>
+        <div class="cs-personalizer__results" data-cs-results role="list" aria-live="polite" hidden></div>
+
+        <div class="cs-personalizer__map-wrap" data-cs-map-wrap hidden>
+          <div class="cs-personalizer__map" data-cs-map role="application" aria-label="Interactive map. Click or drag to position your pin.">
+            <img data-cs-map-img alt="" width="480" height="240" decoding="async" draggable="false">
+            <span class="cs-personalizer__map-pin" data-cs-map-pin aria-hidden="true"></span>
+            <div class="cs-personalizer__map-zoom">
+              <button type="button" data-cs-zoom="in" aria-label="Zoom in">+</button>
+              <button type="button" data-cs-zoom="out" aria-label="Zoom out">−</button>
+            </div>
+          </div>
+          <div class="cs-personalizer__map-meta">
+            <strong data-cs-map-coords>—</strong>
+            <span>Click or drag to fine-tune pin · © Mapbox</span>
+          </div>
+        </div>
+
         <details class="cs-personalizer__manual">
           <summary>Enter coordinates manually</summary>
           <div>
@@ -70,11 +89,11 @@
         <button class="cs-personalizer__primary" type="button" data-cs-next="2" disabled>Choose a style</button>
       </section>
 
-      <section class="cs-personalizer__panel" data-cs-step="2" hidden>
+      <section class="cs-personalizer__panel" data-cs-step="2" aria-labelledby="cs-style-heading-{{ block.id }}" hidden>
         <div class="cs-personalizer__panel-heading">
           <small>Engraving style</small>
-          <h3>Make the place yours.</h3>
-          <p>Choose a layout and add only the details that belong.</p>
+          <h3 id="cs-style-heading-{{ block.id }}" tabindex="-1">Make the place yours.</h3>
+          <p>Live preview updates instantly as you type.</p>
         </div>
         <fieldset class="cs-personalizer__templates">
           <legend>Template</legend>
@@ -118,29 +137,26 @@
         </div>
       </section>
 
-      <section class="cs-personalizer__panel" data-cs-step="3" hidden>
+      <section class="cs-personalizer__panel" data-cs-step="3" aria-labelledby="cs-approve-heading-{{ block.id }}" hidden>
         <div class="cs-personalizer__panel-heading">
           <small>Final proof</small>
-          <h3>Approve what will be made.</h3>
-          <p>The location and layout are frozen when you approve.</p>
+          <h3 id="cs-approve-heading-{{ block.id }}" tabindex="-1">Approve &amp; add to cart.</h3>
+          <p>Your coordinates and layout lock in when added to cart.</p>
         </div>
         <div class="cs-personalizer__summary">
           <span><small>Place</small><strong data-cs-summary-place>—</strong></span>
           <span><small>Coordinates</small><strong data-cs-summary-coordinates>—</strong></span>
           <span><small>Layout</small><strong data-cs-summary-template>—</strong></span>
         </div>
-        <fieldset class="cs-personalizer__confirmations">
-          <legend>Approval checklist</legend>
-          <label><input type="checkbox" data-cs-confirm="spelling"> I checked every name, date, and message.</label>
-          <label><input type="checkbox" data-cs-confirm="location"> The place and coordinates are correct.</label>
-          <label><input type="checkbox" data-cs-confirm="production"> I approve this design for engraving.</label>
-        </fieldset>
+        <label class="cs-personalizer__confirm">
+          <input type="checkbox" data-cs-confirm>
+          <span>I checked the place, coordinates, and spelling for custom engraving.</span>
+        </label>
         <p class="cs-personalizer__validation" data-cs-approval-message role="status" aria-live="polite"></p>
         <div class="cs-personalizer__actions">
           <button type="button" data-cs-back="2">Back</button>
-          <button class="cs-personalizer__primary" type="button" data-cs-approve disabled>Approve design</button>
+          <button class="cs-personalizer__cart" type="button" data-cs-approve disabled>Approve &amp; Add to Cart</button>
         </div>
-        <button class="cs-personalizer__cart" type="button" data-cs-cart hidden>Add personalized item to cart</button>
       </section>
     </div>
   </div>
@@ -187,4 +203,3 @@
   ]
 }
 {% endschema %}
-

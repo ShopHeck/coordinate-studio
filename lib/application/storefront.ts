@@ -43,7 +43,7 @@ function credentialContext(tenantId: string, shopDomain: string) {
   return `${tenantId}:SHOPIFY:${shopDomain}`;
 }
 
-async function activeAccessToken(tenantId: string, connectionId: string) {
+export async function getActiveShopifyAccessToken(tenantId: string, connectionId: string) {
   let connection = await getShopifyConnection(tenantId, connectionId);
   if (!connection) throw new StorefrontApplicationError("STOREFRONT_CONNECTION_NOT_FOUND");
   if (connection.status !== StorefrontConnectionStatus.ACTIVE) {
@@ -102,7 +102,7 @@ async function activeAccessToken(tenantId: string, connectionId: string) {
 }
 
 export async function browseShopifyCatalog(actor: StaffActor, input: { connectionId: string; after?: string | null; search?: string }) {
-  const { connection, accessToken } = await activeAccessToken(actor.tenantId, input.connectionId);
+  const { connection, accessToken } = await getActiveShopifyAccessToken(actor.tenantId, input.connectionId);
   return listShopifyProducts({
     shopDomain: connection.shopDomain,
     accessToken,
@@ -135,7 +135,7 @@ export async function importSelectedShopifyProducts(actor: StaffActor, rawInput:
   let failedCount = 0;
   const errors: Array<{ externalProductId: string; code: string }> = [];
   try {
-    const { connection, accessToken } = await activeAccessToken(actor.tenantId, input.connectionId);
+    const { connection, accessToken } = await getActiveShopifyAccessToken(actor.tenantId, input.connectionId);
     const response = await getShopifyProducts({ shopDomain: connection.shopDomain, accessToken, productIds: input.productIds });
     const returnedIds = new Set(response.products.map((product) => product.id));
     for (const missingId of input.productIds.filter((id) => !returnedIds.has(id))) {
@@ -200,7 +200,7 @@ export async function refreshLinkedShopifyProduct(shopDomain: string, numericPro
   const externalProductId = `gid://shopify/Product/${numericProductId}`;
   const link = await findLinkedShopifyProduct(connection.tenantId, connection.id, externalProductId);
   if (!link) return { disposition: "ignored" as const, code: "SHOPIFY_PRODUCT_NOT_SELECTED", connection };
-  const auth = await activeAccessToken(connection.tenantId, connection.id);
+  const auth = await getActiveShopifyAccessToken(connection.tenantId, connection.id);
   const response = await getShopifyProducts({
     shopDomain: connection.shopDomain,
     accessToken: auth.accessToken,

@@ -1,5 +1,4 @@
 import { productionErrorResponse, productionResponseHeaders } from "@/lib/application/production-errors";
-import { getPublicCatalog } from "@/lib/db/catalog-repository";
 import {
   auditProductionFileDownload,
   getReadyProductionFile,
@@ -10,7 +9,7 @@ import {
   ProductionStorageError,
   supabaseProductionFileStore,
 } from "@/lib/integrations/storage/production-files";
-import { resolveStaffActor } from "@/lib/security/staff-access";
+import { productionAccessErrorResponse, resolveProductionActor } from "@/lib/security/production-access";
 import {
   enforceRequestRateLimit,
   requestRateLimitErrorResponse,
@@ -19,11 +18,10 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export async function GET(_request: Request, context: { params: Promise<{ fileId: string }> }) {
+export async function GET(request: Request, context: { params: Promise<{ fileId: string }> }) {
   try {
     const { fileId } = await context.params;
-    const catalog = await getPublicCatalog();
-    const actor = await resolveStaffActor(catalog.tenant.id, "export:generate");
+    const actor = await resolveProductionActor(request, "export:generate");
     await enforceRequestRateLimit({
       policy: requestRateLimitPolicies.productionDownload,
       subject: tenantActorRateLimitSubject({
@@ -50,6 +48,8 @@ export async function GET(_request: Request, context: { params: Promise<{ fileId
       },
     });
   } catch (error) {
+    const accessResponse = productionAccessErrorResponse(error, productionResponseHeaders);
+    if (accessResponse) return accessResponse;
     const rateLimitResponse = requestRateLimitErrorResponse(error, productionResponseHeaders);
     if (rateLimitResponse) return rateLimitResponse;
     if (error instanceof ProductionStorageError) {

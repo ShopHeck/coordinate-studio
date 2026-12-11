@@ -1,6 +1,6 @@
 # Shopify storefront runbook
 
-> **Current status:** the embedded Shopify path, calibrated product workflow, shopper/cart handoff, paid-order production, durable privacy/billing workers, cancellation/refund safety, and submission preflight are implemented. Manual shop entry and standalone OAuth initiation are retired. App Pricing lifecycle evidence, real compliance deliveries, protected-data approval, legal/listing media, and final Shopify review remain external launch gates. The accepted target and gap analysis live in `docs/adr/0002-shopify-public-app-architecture.md`, `docs/launch/SHOPIFY_APP_STORE_PRODUCTION_PLAN.md`, and `docs/launch/SHOPIFY_APP_STORE_READINESS.md`.
+> **Current status:** the embedded Shopify path, calibrated product workflow, shopper/cart handoff, paid-order production, durable privacy/billing workers, cancellation/refund safety, official privacy-sample delivery, and strict submission preflight are implemented. Manual shop entry and standalone OAuth initiation are retired. App Pricing billable-event/lifecycle evidence, production operations configuration, provider restore, protected-data approval, legal approval, reviewer media, and final Shopify review remain external launch gates. The accepted target and gap analysis live in `docs/adr/0002-shopify-public-app-architecture.md`, `docs/launch/SHOPIFY_APP_STORE_PRODUCTION_PLAN.md`, and `docs/launch/SHOPIFY_APP_STORE_READINESS.md`.
 
 ## Delivered boundary
 
@@ -50,6 +50,7 @@ The sanitized `.env.example` documents required variable names. Store actual val
 ```dotenv
 SHOPIFY_CLIENT_ID="..."
 SHOPIFY_CLIENT_SECRET="..."
+SHOPIFY_CLIENT_SECRET_PREVIOUS="..." # rotation overlap only
 SHOPIFY_API_VERSION="2026-07"
 SHOPIFY_SCOPES="read_products,read_orders,write_app_proxy"
 STOREFRONT_CREDENTIAL_ENCRYPTION_KEY="32-random-bytes-as-base64"
@@ -59,6 +60,23 @@ SESSION_HASH_SECRET="at-least-32-random-characters"
 ```
 
 Generate the 32-byte envelope key through the approved secret-management process without displaying it. Do not reuse `SESSION_HASH_SECRET`, the database password, Shopify client secret, or a browser-exposed Supabase key as the envelope key. Rotating the envelope key requires re-encrypting stored tokens or reconnecting stores.
+
+Client-secret rotation follows Shopify's overlapping-secret procedure. Outbound
+OAuth, token exchange, and App Events use `SHOPIFY_CLIENT_SECRET` only. During
+the short rotation window, inbound webhook, App Bridge session-token, and app
+proxy verification also accepts `SHOPIFY_CLIENT_SECRET_PREVIOUS`. Revoke the
+old Shopify secret only after the new deployment passes embedded, webhook, and
+storefront-proxy checks, then remove the previous-secret setting.
+
+The August 1, 2026 rotation rehearsal completed this procedure for the Partner
+API token, public production app secret, and development-store password. The
+superseded Partner and public-app credentials were revoked; production then
+passed embedded-session and live Shopify product-data checks. Staging remained
+isolated under its own app client ID and secret and passed a fresh App Bridge
+bootstrap after redeployment. `SHOPIFY_CLIENT_SECRET_PREVIOUS` was removed from
+staging and production, and the replacement development-store password passed
+a clean storefront unlock. Never copy the production app secret into the
+separate staging app, even temporarily.
 
 ## Current merchant workflow
 
@@ -70,6 +88,7 @@ Generate the 32-byte envelope key through the approved secret-management process
 6. Approve the render profile and publish explicitly.
 7. Add the app block through the verified theme-editor deep link and test the storefront.
 8. Use the audited pause/resume control if production capacity or support coverage is unavailable; pausing new designs never removes the ordinary Shopify purchase path.
+9. Open **Orders & production** in the same embedded app to review Shopify-paid snapshots, generate/download private SVG versions, run quality control, and complete the explicit production state machine without a second login. **Refresh queue** also retries the latest failed paid-order delivery by refetching authoritative Shopify order fields; it cannot accept a shop, tenant, price, customer, or raw webhook payload from the browser.
 
 Re-running the same import UUID returns the original sync run. Re-importing a selected product updates allowed draft commercial fields and creates a new media/profile version if the provider image changed.
 
@@ -94,6 +113,13 @@ A stable staging origin and clean/incognito installation with third-party cookie
 ### Sprint 8 product studio
 
 `/shopify` now uses a fresh App Bridge ID token for every product-studio request. `/dashboard/products` retains Supabase staff authentication. Both boundaries resolve the same server-derived catalog actor and call the same tenant-scoped application/repository services.
+
+The embedded route also registers Products and Orders & production through the
+latest App Bridge `s-app-nav` component while retaining an accessible in-page
+navigation fallback. Its billing card exposes the server-counted published
+product allowance and the committed production-export allowance. The v1 plan
+contract intentionally excludes unfinished staff-seat, store-location, and
+kiosk promises.
 
 The merchant workflow is:
 
@@ -129,11 +155,28 @@ Raw coordinates, address, personalization text, tenant IDs, price, SVG, and prod
 
 The same raw-body webhook route now accepts config-managed `orders/paid`. Shopify HMAC and permanent shop domain are verified before the shop resolves an active connection and tenant. The subscription requests only order/line identifiers, order label, currency/current totals, financial status, processing time, and `line_items`; the reducer immediately discards all unmodeled fields and never stores buyer identity or address data.
 
+Shopify-owned shipping, tax, discounts, duties, and checkout adjustments can
+make the provider total differ from the imported merchandise subtotal. The
+database enforces exact component arithmetic for direct orders but permits
+that reviewed difference only when `Order.source = SHOPIFY`; Coordinate Studio
+does not collect additional checkout or buyer fields simply to reconstruct a
+total it does not control. A failed paid-order event can be recovered by
+refetching the minimal order and custom-attribute fields through Admin GraphQL
+and replaying the same idempotent reducer; raw webhook bodies remain discarded.
+
 For every line carrying `_coordinate_studio_design`, the reducer requires an approved session from the same connection plus exact Shopify product/variant, local variant, approved project, media, render profile, and schema-v2 binding agreement. A valid line copies the existing approved snapshot into an immutable Shopify-sourced `OrderItem` and creates one production job. Malformed, unknown, wrong-shop, mismatched, or invalid snapshots create a server-only `StorefrontOrderIssue` instead of production output. Ordinary non-personalized lines are ignored.
 
 Webhook ID, `(connection, externalOrder)`, `(order, externalLine)`, and one-job-per-item uniqueness make retries/reordering idempotent. Shopify-sourced orders have nullable buyer contact and `PROVIDER_MANAGED` fulfillment; fabricated customer records are prohibited by a database constraint. Paid-event replay cannot reactivate cancelled work.
 
 The hosted two-store acceptance command is `infisical-agent-run -- npm run test:shopify-sprint10`. The Partner-owned production app and dedicated review store pass real checkout delivery with the exact minimum grant; Shopify monitoring reports the signed paid-order delivery successful, and the database records one immutable item/job with no buyer identity/address fields. Sprint 12 adds field-limited `orders/cancelled` and `refunds/create` reducers. Cumulative refunds cancel only safely stoppable jobs, active/completed work receives an operator warning, and late paid replay cannot reactivate cancelled history. These new topics require a released staging version and real delivery evidence before production release.
+
+The production APIs accept either the existing first-party staff session or a
+fresh App Bridge bearer token. Both paths resolve the actor, tenant, role, and
+capability on the server. The embedded app exposes the full happy path—paid
+snapshot review, expected-version transitions, private SVG generation and
+audited download, all-three-check QC pass or documented QC failure, and final
+completion—so Shopify reviewers and merchants never need a hidden dashboard
+URL or a second Coordinate Studio account.
 
 ### Sprint 12 billing and submission operations
 
@@ -147,6 +190,15 @@ failures and reconciles subscription drift within the current Vercel plan.
 Shopify's `202` acknowledgement marks the
 internal delivery only; the staging rehearsal separately requires a billable
 App Billing Event in Dev Dashboard logs.
+
+August 5 production acceptance established that Shopify's live App Events token
+endpoint can return only `access_token` and `token_type`, even though the
+documented response also contains expiry and scope. The adapter accepts both
+shapes and uses a five-minute cache when expiry is absent. A `202` receipt is
+still transport evidence only: the matching asynchronous App Billing Event must
+succeed. Trial contracts can return `PERIOD_CLOSED` because they have no current
+billing cycle; diagnostic events from that condition must be audit-voided before
+another acceptance attempt.
 
 The same authenticated worker refreshes stale subscription state daily
 through the canonical Partner API so cancellation, freeze, expiry, downgrade,
@@ -163,6 +215,10 @@ Both Shopify app configurations now declare the mandatory
 the raw body before parsing, cross-checks header/payload shop identity, resolves
 the tenant from the server-side connection, and stores only hashed subject and
 resource references. Raw payload/customer contact fields are not persisted.
+Shopify CLI's documented sample payload uses the literal
+`{shop}.myshopify.com`; only for that exact placeholder, the handler substitutes
+the HMAC-verified `X-Shopify-Shop-Domain` before validation. Arbitrary payload
+domains are never overwritten and still fail the header/payload identity check.
 
 Data requests with no matching records complete automatically; matching data
 enters an owner-only export queue. Customer redaction blanks mutable buyer

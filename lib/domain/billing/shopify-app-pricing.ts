@@ -8,11 +8,12 @@ export type ShopifyPlanHandles = Record<ShopifyPlanKey, string>;
 export type ShopifyPlanEntitlements = {
   key: ShopifyPlanKey;
   label: string;
+  currencyCode: "USD";
+  monthlyPriceMinor: number;
+  trialDays: number;
   maxPublishedProducts: number;
-  maxStaffMembers: number;
-  maxStoreLocations: number;
-  kioskEnabled: boolean;
   includedProductionExports: number;
+  additionalProductionExportPriceMinor: number;
 };
 
 /**
@@ -24,29 +25,32 @@ export const shopifyPlanEntitlements: Record<ShopifyPlanKey, ShopifyPlanEntitlem
   starter: {
     key: "starter",
     label: "Starter",
-    maxPublishedProducts: 3,
-    maxStaffMembers: 1,
-    maxStoreLocations: 1,
-    kioskEnabled: false,
+    currencyCode: "USD",
+    monthlyPriceMinor: 1_900,
+    trialDays: 14,
+    maxPublishedProducts: 10,
     includedProductionExports: 50,
+    additionalProductionExportPriceMinor: 35,
   },
   studio: {
     key: "studio",
     label: "Studio",
-    maxPublishedProducts: 25,
-    maxStaffMembers: 5,
-    maxStoreLocations: 3,
-    kioskEnabled: true,
-    includedProductionExports: 500,
+    currencyCode: "USD",
+    monthlyPriceMinor: 4_900,
+    trialDays: 14,
+    maxPublishedProducts: 50,
+    includedProductionExports: 300,
+    additionalProductionExportPriceMinor: 25,
   },
   scale: {
     key: "scale",
     label: "Scale",
-    maxPublishedProducts: 100,
-    maxStaffMembers: 25,
-    maxStoreLocations: 10,
-    kioskEnabled: true,
-    includedProductionExports: 2_500,
+    currencyCode: "USD",
+    monthlyPriceMinor: 14_900,
+    trialDays: 14,
+    maxPublishedProducts: 250,
+    includedProductionExports: 1_500,
+    additionalProductionExportPriceMinor: 15,
   },
 };
 
@@ -54,9 +58,9 @@ export function resolveShopifyPlanKey(
   itemHandles: readonly string[],
   handles: ShopifyPlanHandles,
 ): ShopifyPlanKey | null {
-  const matches = (Object.entries(handles) as [ShopifyPlanKey, string][])
+  const matches = [...new Set((Object.entries(handles) as [ShopifyPlanKey, string][])
     .filter(([, handle]) => itemHandles.includes(handle))
-    .map(([key]) => key);
+    .map(([key]) => key))];
   return matches.length === 1 ? matches[0] : null;
 }
 
@@ -81,27 +85,59 @@ export function shopifyPricingUrl(shopDomain: string, appHandle: string) {
 
 export type ShopifyEntitlementFeature =
   | "catalog:publish"
-  | "staff:invite"
-  | "location:create"
-  | "kiosk:use"
   | "production:export";
 
 export function entitlementAllows(input: {
   feature: ShopifyEntitlementFeature;
   entitlements: ShopifyPlanEntitlements;
   currentCount?: number;
+  usageBillingActive?: boolean;
 }) {
   const count = input.currentCount ?? 0;
+  if (!Number.isSafeInteger(count) || count < 0) return false;
   switch (input.feature) {
     case "catalog:publish":
       return count < input.entitlements.maxPublishedProducts;
-    case "staff:invite":
-      return count < input.entitlements.maxStaffMembers;
-    case "location:create":
-      return count < input.entitlements.maxStoreLocations;
-    case "kiosk:use":
-      return input.entitlements.kioskEnabled;
     case "production:export":
-      return true;
+      return Boolean(input.usageBillingActive)
+        || count < input.entitlements.includedProductionExports;
   }
+}
+
+export const SHOPIFY_SUBSCRIPTION_FRESHNESS_MS = 15 * 60_000;
+
+/** Cached subscription labels are not indefinite authority to use paid features. */
+export function shopifySubscriptionAccess(subscription: {
+  status: string;
+  lastVerifiedAt: Date | null;
+  trialEndsAt: Date | null;
+  currentPeriodEnd: Date | null;
+  cancelAtEndOfCycle: boolean;
+} | null, now = new Date()) {
+  if (!subscription || !["ACTIVE", "TRIALING"].includes(subscription.status)) {
+    return { allowed: false, needsRefresh: !subscription || subscription.status === "SYNC_ERROR", reason: "NO_VERIFIED_PLAN" as const };
+  }
+  const age = now.getTime() - (subscription.lastVerifiedAt?.getTime() ?? NaN);
+  if (!Number.isFinite(age) || age < 0 || age >= SHOPIFY_SUBSCRIPTION_FRESHNESS_MS) {
+    return { allowed: false, needsRefresh: true, reason: "VERIFICATION_STALE" as const };
+  }
+  const boundary = subscription.status === "TRIALING"
+    ? subscription.trialEndsAt
+    : subscription.currentPeriodEnd;
+  if ((boundary && boundary.getTime() <= now.getTime())
+    || (!boundary && (subscription.status === "TRIALING" || subscription.cancelAtEndOfCycle))) {
+    return { allowed: false, needsRefresh: true, reason: "BILLING_PERIOD_ENDED" as const };
+  }
+  return { allowed: true, needsRefresh: false, reason: "VERIFIED" as const };
+}
+
+export function subscriptionHasUsageMeter(planItems: unknown, meterHandle: string) {
+  if (!Array.isArray(planItems)) return false;
+  return planItems.some((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return false;
+    const candidate = item as Record<string, unknown>;
+    return candidate.handle === meterHandle
+      && candidate.usage !== null
+      && typeof candidate.usage === "object";
+  });
 }

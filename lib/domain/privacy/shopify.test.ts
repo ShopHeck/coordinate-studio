@@ -59,6 +59,28 @@ describe("Shopify privacy request normalization", () => {
     expect(shop.externalOrderIds).toEqual([]);
   });
 
+  it("uses the HMAC-verified header domain for Shopify CLI sample payloads only", () => {
+    const sample = normalizeShopifyPrivacyRequest(
+      "customers/data_request",
+      {
+        shop_id: 954889,
+        shop_domain: "{shop}.myshopify.com",
+        orders_requested: [299938],
+        customer: { id: 191167 },
+        data_request: { id: 9999 },
+      },
+      { trustedShopDomain: "shop.myshopify.com" },
+    );
+    expect(sample.shopDomain).toBe("shop.myshopify.com");
+
+    const mismatched = normalizeShopifyPrivacyRequest(
+      "shop/redact",
+      { shop_id: 954889, shop_domain: "wrong.myshopify.com" },
+      { trustedShopDomain: "shop.myshopify.com" },
+    );
+    expect(mismatched.shopDomain).toBe("wrong.myshopify.com");
+  });
+
   it("sets the Shopify completion deadline to thirty days", () => {
     expect(shopifyPrivacyDueAt(new Date("2026-07-29T12:00:00.000Z")).toISOString())
       .toBe("2026-08-28T12:00:00.000Z");

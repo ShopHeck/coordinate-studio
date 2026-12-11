@@ -413,22 +413,48 @@ function elementCreateData(document: DesignDocument) {
   }));
 }
 
+function cartEngravingDetail(personalization?: {
+  primaryText?: string;
+  dateText?: string;
+  message?: string;
+}) {
+  if (!personalization) return null;
+  const parts = [
+    personalization.primaryText?.trim(),
+    personalization.dateText?.trim(),
+    personalization.message?.trim(),
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : null;
+}
+
 function approvedResult(session: {
   designReference: string | null;
   designProjectId: string | null;
   externalVariantId: string;
+}, details?: {
+  formattedCoordinates?: string | null;
+  placeLabel?: string | null;
+  templateName?: string | null;
+  engravingText?: string | null;
 }) {
   if (!session.designReference || !session.designProjectId) {
     throw new StorefrontDesignRepositoryError("STOREFRONT_SESSION_CONFLICT");
+  }
+  const properties: Record<string, string> = {
+    _coordinate_studio_design: session.designReference,
+  };
+  if (details?.formattedCoordinates) properties.Coordinates = details.formattedCoordinates;
+  if (details?.placeLabel) properties.Place = details.placeLabel;
+  if (details?.templateName) properties.Layout = details.templateName;
+  if (details?.engravingText) properties.Engraving = details.engravingText;
+  if (Object.keys(properties).length === 1) {
+    properties.Personalization = "Coordinate design approved";
   }
   return {
     designReference: session.designReference,
     cart: {
       variantId: shopifyNumericIdFromGid(session.externalVariantId, "ProductVariant"),
-      properties: {
-        _coordinate_studio_design: session.designReference,
-        Personalization: "Coordinate design approved",
-      },
+      properties,
     },
   };
 }
@@ -448,7 +474,28 @@ export async function approveStorefrontDesign(input: {
       sessionTokenHash: tokenHash,
       allowApproved: true,
     });
-    if (session.status === StorefrontDesignSessionStatus.APPROVED) return approvedResult(session);
+    if (session.status === StorefrontDesignSessionStatus.APPROVED) {
+      const existingProject = session.designProjectId
+        ? await transaction.designProject.findUnique({
+          where: { id: session.designProjectId },
+          select: {
+            formattedCoordinates: true,
+            placeLabel: true,
+            template: { select: { name: true } },
+            canvasState: true,
+          },
+        })
+        : null;
+      const existingCanvas = existingProject?.canvasState as {
+        personalization?: { primaryText?: string; dateText?: string; message?: string };
+      } | null;
+      return approvedResult(session, {
+        formattedCoordinates: existingProject?.formattedCoordinates,
+        placeLabel: existingProject?.placeLabel,
+        templateName: existingProject?.template?.name,
+        engravingText: cartEngravingDetail(existingCanvas?.personalization),
+      });
+    }
 
     const { personalization, template, normalizedLocation, document } = buildSessionDocument(ready, input.design);
     if (!document.fitsSafeArea) throw new StorefrontDesignRepositoryError("STOREFRONT_DESIGN_UNSAFE");
@@ -557,6 +604,11 @@ export async function approveStorefrontDesign(input: {
       designReference,
       designProjectId: project.id,
       externalVariantId: ready.externalVariantId,
+    }, {
+      formattedCoordinates: normalizedLocation.formattedCoordinates,
+      placeLabel: normalizedLocation.placeLabel,
+      templateName: template.name,
+      engravingText: cartEngravingDetail(personalization),
     });
   }));
 }

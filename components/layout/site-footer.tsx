@@ -8,7 +8,7 @@ export function SiteFooter() {
           <span className="brand-mark" aria-hidden="true" />
           <span>Coordinate Studio</span>
         </Link>
-        <p>Location-inspired personalization with deterministic production controls.</p>
+        <p>Location-inspired personalization and carefully prepared engraving files.</p>
       </div>
       <nav aria-label="Legal and support">
         <Link href="/privacy">Privacy</Link>

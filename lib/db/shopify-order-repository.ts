@@ -9,6 +9,7 @@ import {
   StorefrontDesignSessionStatus,
   StorefrontOrderIssueCode,
 } from "@prisma/client";
+import { z } from "zod";
 
 import { withPrisma, withPrismaRead } from "@/lib/db/client";
 import { createProductionJobsForPaidOrder } from "@/lib/db/production-repository";
@@ -27,6 +28,12 @@ export class ShopifyOrderRepositoryError extends Error {
     super(code);
   }
 }
+
+const recoverablePaidWebhookPayloadSchema = z.object({
+  schemaVersion: z.literal(2),
+  shopDomain: z.string().regex(/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/),
+  externalOrderId: z.string().regex(/^gid:\/\/shopify\/Order\/\d+$/),
+});
 
 type ShopifyOrderConnection = {
   id: string;
@@ -335,6 +342,34 @@ export async function processShopifyPaidOrder(input: {
       openIssueCount,
     };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
+}
+
+export function getLatestRecoverableShopifyPaidWebhook(tenantId: string, shopDomain: string) {
+  return withPrismaRead(async (prisma) => {
+    const events = await prisma.webhookEvent.findMany({
+      where: {
+        tenantId,
+        provider: "shopify",
+        eventType: "orders/paid",
+        processedAt: null,
+        failedAt: { not: null },
+      },
+      select: { id: true, payload: true, createdAt: true },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+    });
+    for (const event of events) {
+      const payload = recoverablePaidWebhookPayloadSchema.safeParse(event.payload);
+      if (payload.success && payload.data.shopDomain === shopDomain) {
+        return {
+          id: event.id,
+          externalOrderId: payload.data.externalOrderId,
+          createdAt: event.createdAt,
+        };
+      }
+    }
+    return null;
+  });
 }
 
 export function listOpenStorefrontOrderIssues(tenantId: string, limit = 100) {
