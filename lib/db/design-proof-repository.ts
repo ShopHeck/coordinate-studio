@@ -29,12 +29,17 @@ export async function findBuyerDesignProofs(input: { shopDomain: string; referen
         designReference: true,
         connection: { select: { tenantId: true } },
         product: { select: { name: true } },
+        designProject: { select: { tenantId: true, approvedSnapshot: true } },
       },
       take: 20,
     });
     return rows
       .filter((row) => row.designReference && row.connection.tenantId === row.tenantId)
-      .map((row) => ({ reference: row.designReference as string, productName: row.product.name }));
+      .map((row) => ({
+        reference: row.designReference as string,
+        productName: row.product.name,
+        snapshot: row.designProject?.tenantId === row.tenantId ? row.designProject.approvedSnapshot : null,
+      }));
   });
 }
 

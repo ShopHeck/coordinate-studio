@@ -6,6 +6,7 @@ import { buildDesignDocument } from "@/lib/domain/design/build-document";
 import { snapshot } from "@/lib/domain/production/test-fixtures";
 import {
   buyerDesignProofRequestSchema,
+  customerProofAspectRatio,
   DESIGN_PROOF_URL_TTL_SECONDS,
   generateCustomerProofSvg,
   signDesignProofPath,
@@ -81,5 +82,18 @@ describe("customer proof SVG", () => {
     expect(svg).toContain("<text");
     expect(svg).not.toContain("<?xml");
     expect(svg.match(/<svg /g)).toHaveLength(2);
+  });
+
+  it("reports the proof's aspect ratio matching the SVG viewBox", () => {
+    const ratio = customerProofAspectRatio({ ...snapshot, document });
+    const svg = generateCustomerProofSvg({ ...snapshot, document }, "Proof");
+    const [, , width, height] = /viewBox="([^"]+)"/.exec(svg)![1].split(" ");
+    expect(ratio).toBe(`${width}/${height}`);
+    expect(Number(width) / Number(height)).toBeGreaterThan(1);
+  });
+
+  it("returns null for snapshots that do not parse", () => {
+    expect(customerProofAspectRatio(null)).toBeNull();
+    expect(customerProofAspectRatio({ document: {} })).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { acceptedProofs, APP_ORIGINS, appOriginForToken, designReferences, fetchProofs } from "./proofs.js";
+import { acceptedProofs, APP_ORIGINS, appOriginForToken, designReferences, fetchProofs, proofAspectRatio } from "./proofs.js";
 
 const reference = `csd_${"a".repeat(43)}`;
 const productionClient = "2867a168ba62939b1a9bcafd79b5b442";
@@ -55,5 +55,18 @@ describe("order proof extension helpers", () => {
     const unused = vi.fn();
     expect(await fetchProofs({ token: tokenFor({ aud: "x" }), references: [reference], fetchImpl: unused })).toEqual([]);
     expect(unused).not.toHaveBeenCalled();
+  });
+});
+
+describe("proofAspectRatio", () => {
+  it("keeps plain a/b ratios in range", () => {
+    expect(proofAspectRatio("44.8/19.8")).toBe("44.8/19.8");
+    expect(proofAspectRatio("1/1")).toBe("1/1");
+  });
+
+  it("falls back for missing, malformed, or extreme values", () => {
+    for (const value of [undefined, null, 2.4, "", "16:9", "1/0", "0/1", "100/1", "1/100", "1/2; x", "calc(1)/2"]) {
+      expect(proofAspectRatio(value)).toBe("5/2");
+    }
   });
 });

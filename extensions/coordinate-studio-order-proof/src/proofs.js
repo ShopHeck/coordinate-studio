@@ -57,6 +57,7 @@ export function acceptedProofs(origin, body) {
     reference: proof.reference,
     url: proof.url,
     altText: typeof proof.altText === "string" ? proof.altText.slice(0, 200) : "Approved engraving proof",
+    aspectRatio: proofAspectRatio(proof.aspectRatio),
   }));
 }
 
@@ -70,4 +71,17 @@ export async function fetchProofs({ token, references, fetchImpl }) {
   });
   if (!response.ok) throw new Error(`PROOF_REQUEST_FAILED_${response.status}`);
   return acceptedProofs(origin, await response.json());
+}
+
+const DEFAULT_PROOF_ASPECT_RATIO = "5/2";
+
+/**
+ * `s-image` defaults to 1/1 and letterboxes wide proofs, so pass the proof's
+ * own ratio. Only plain `a/b` ratios between 1:4 and 8:1 are accepted.
+ */
+export function proofAspectRatio(value) {
+  const match = /^(\d{1,4}(?:\.\d{1,3})?)\/(\d{1,4}(?:\.\d{1,3})?)$/.exec(typeof value === "string" ? value : "");
+  if (!match) return DEFAULT_PROOF_ASPECT_RATIO;
+  const ratio = Number(match[1]) / Number(match[2]);
+  return Number.isFinite(ratio) && ratio >= 0.25 && ratio <= 8 ? value : DEFAULT_PROOF_ASPECT_RATIO;
 }
