@@ -5,6 +5,12 @@ application_url = "https://staging-studio.ourcoordinates.com/shopify"
 embedded = true
 name = "Coordinate Studio Staging"
 
+[network_access]
+# Origins the app's storefront, checkout and admin extension code contacts:
+# only the app's own backend (proof URLs and proof images). The theme block
+# talks to the app proxy, which is Shopify's own origin.
+allowed_sources = ["https://staging-studio.ourcoordinates.com"]
+
 [access_scopes]
 # Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
 scopes = "read_products,read_orders,write_app_proxy"
