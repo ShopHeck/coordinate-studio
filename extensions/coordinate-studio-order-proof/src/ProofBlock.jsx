@@ -45,7 +45,9 @@ export function ProofBlock() {
           </s-text>
         ) : null}
         {state.proofs.map((proof) => (
-          <s-image key={proof.reference} src={proof.url} alt={proof.altText} inlineSize="fill" />
+          <s-box key={proof.reference} maxInlineSize="360px">
+            <s-image src={proof.url} alt={proof.altText} aspectRatio={proof.aspectRatio} inlineSize="fill" objectFit="contain" />
+          </s-box>
         ))}
         {state.status === "ready" ? (
           <s-text color="subdued">This is exactly what will be engraved.</s-text>

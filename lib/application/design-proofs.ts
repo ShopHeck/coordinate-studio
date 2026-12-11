@@ -8,6 +8,7 @@ import {
 } from "@/lib/db/design-proof-repository";
 import {
   buyerDesignProofRequestSchema,
+  customerProofAspectRatio,
   generateCustomerProofSvg,
   signDesignProofPath,
   verifyDesignProofSignature,
@@ -47,6 +48,7 @@ export async function buyerDesignProofs(input: { requestUrl: string; shopDomain:
   return found.map((proof) => ({
     reference: proof.reference,
     altText: `Approved engraving proof for ${proof.productName}`.slice(0, 200),
+    aspectRatio: customerProofAspectRatio(proof.snapshot),
     ...absoluteProofUrl(input.requestUrl, proof.reference),
   }));
 }

@@ -79,8 +79,10 @@ function n(value: number) {
  * production) on a neutral panel. Built only from the immutable snapshot by the
  * allowlisted renderer; no user markup, scripts, filters, or remote references.
  */
-export function generateCustomerProofSvg(snapshotInput: unknown, title: string) {
-  const snapshot = approvedDesignSnapshotSchema.parse(snapshotInput);
+type ApprovedSnapshot = ReturnType<typeof approvedDesignSnapshotSchema.parse>;
+
+/** Panel geometry shared by the proof SVG and the aspect ratio sent to extensions. */
+function customerProofGeometry(snapshot: ApprovedSnapshot) {
   const areas = snapshotEngravingAreas(snapshot);
   let { widthMm, heightMm } = snapshot.engravingArea;
   if (areas.length > 1) {
@@ -90,8 +92,25 @@ export function generateCustomerProofSvg(snapshotInput: unknown, title: string) 
     heightMm = Math.max(...areas.map((area) => area.document.engravingArea.heightMm));
   }
   const margin = Math.max(widthMm, heightMm) * 0.06;
-  const outerWidth = widthMm + margin * 2;
-  const outerHeight = heightMm + margin * 2;
+  return { areas, widthMm, heightMm, margin, outerWidth: widthMm + margin * 2, outerHeight: heightMm + margin * 2 };
+}
+
+/**
+ * Width/height ratio of the customer proof image as an `a/b` string, so
+ * extensions can size the image without letterboxing. Null if the snapshot
+ * does not parse.
+ */
+export function customerProofAspectRatio(snapshotInput: unknown): string | null {
+  const parsed = approvedDesignSnapshotSchema.safeParse(snapshotInput);
+  if (!parsed.success) return null;
+  const { outerWidth, outerHeight } = customerProofGeometry(parsed.data);
+  if (!(outerWidth > 0 && outerHeight > 0)) return null;
+  return `${n(outerWidth)}/${n(outerHeight)}`;
+}
+
+export function generateCustomerProofSvg(snapshotInput: unknown, title: string) {
+  const snapshot = approvedDesignSnapshotSchema.parse(snapshotInput);
+  const { areas, widthMm, heightMm, margin, outerWidth, outerHeight } = customerProofGeometry(snapshot);
   let inner: string;
   if (areas.length > 1) {
     inner = multiAreaSvg(areas, title, { color: proofInk, physical: false });
