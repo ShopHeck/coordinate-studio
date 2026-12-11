@@ -162,6 +162,19 @@ No new access scopes. Everything below works with the existing `read_products` g
 - **Cart handoff.** The add-to-cart code is a separate lazy asset (`coordinate-studio-cart.js`) loaded only after approval. It honours the theme's quantity input (1–99) and, when the block setting "After add to cart" is "Open cart drawer", refreshes Dawn-family `cart-drawer`/`cart-notification` elements via the Section Rendering API. Other themes fall back to the cart page. It also dispatches a `cart:refresh` event for themes that listen.
 - **Deferred.** Editing a design from the cart is not implemented: the shopper removes the line and personalizes again.
 
+### Order proofs for customers and staff (December 11, 2026)
+
+No new access scopes. Two new UI extensions, both opt-in placements by the merchant:
+
+- **`extensions/coordinate-studio-order-proof`** (`purchase.thank-you.block.render` and `customer-account.order-status.block.render`). Reads the buyer's own `_coordinate_studio_design` line attributes, gets a session token, and POSTs the references to `/api/v1/shopify/buyer/design-proofs`. The server verifies the token (HS256 with the app secret, `aud` = client ID, `dest` = shop, ≤ 6-minute lifetime) and returns signed, 15-minute proof URLs only for approved designs of that shop's active connection. The extension renders nothing for orders without designs.
+  - The extension needs the `network_access` capability, which must be **approved for each app in the Partner Dashboard** before it can fetch.
+  - One codebase serves the staging and production apps: the extension picks the backend origin from the session token's `aud` (the public client ID) using a fixed table in `src/proofs.js`. Add a row there if another app is created.
+  - Buyer tokens carry shop context only. They are never accepted where staff identity is required (they lack `iss`/`sub`), and they grant no tenant, order-state, or money authority.
+- **`extensions/coordinate-studio-order-admin`** (`admin.order-details.block.render`). Calls `/api/v1/shopify/orders/:id/design-proofs` with the admin ID token that Shopify attaches automatically; the same staff resolution as App Home applies (`production:read`). Shows each item's proof, production status, and a banner for open review issues, with a link back to App Home.
+- **Proof images** are rendered from the immutable approved snapshot with the same outline glyphs as production, on a neutral panel. Proof links are bearer URLs, so they expire after 15 minutes and the extensions fetch fresh ones on every render.
+- **Deferred:** an order-confirmation email snippet. Liquid cannot sign short-lived URLs, and a long-lived bearer link to the proof is not acceptable.
+- **Unverified until deployed:** that checkout and customer-account `s-image` render an SVG source; that `_`-prefixed line attributes reach the extension on both pages; that relative `/shopify` in the admin block's link opens App Home.
+
 ### Sprint 10 paid-order production
 
 The same raw-body webhook route now accepts config-managed `orders/paid`. Shopify HMAC and permanent shop domain are verified before the shop resolves an active connection and tenant. The subscription requests only order/line identifiers, order label, currency/current totals, financial status, processing time, and `line_items`; the reducer immediately discards all unmodeled fields and never stores buyer identity or address data.

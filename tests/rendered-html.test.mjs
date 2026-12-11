@@ -437,12 +437,13 @@ test("ships fail-closed direct-route abuse controls with trusted subjects", asyn
 });
 
 test("keeps Shopify checkout and direct Stripe commerce mutually exclusive", async () => {
-  const [cartRepository, stripeProvider, stripeReducer, storefrontScript, appHome] = await Promise.all([
+  const [cartRepository, stripeProvider, stripeReducer, storefrontScript, appHome, cartScript] = await Promise.all([
     readFile(new URL("../lib/db/cart-repository.ts", import.meta.url), "utf8"),
     readFile(new URL("../lib/integrations/payments/stripe.ts", import.meta.url), "utf8"),
     readFile(new URL("../lib/db/stripe-webhook-repository.ts", import.meta.url), "utf8"),
     readFile(new URL("../extensions/coordinate-studio/assets/coordinate-studio.js", import.meta.url), "utf8"),
     readFile(new URL("../app/shopify/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../extensions/coordinate-studio/assets/coordinate-studio-cart.js", import.meta.url), "utf8"),
   ]);
 
   assert.match(cartRepository, /source:\s*OrderSource\.DIRECT/);
@@ -450,8 +451,10 @@ test("keeps Shopify checkout and direct Stripe commerce mutually exclusive", asy
   assert.match(stripeProvider, /commerceSource:\s*"DIRECT"/);
   assert.match(stripeReducer, /commerceSource:\s*z\.literal\("DIRECT"\)/);
   assert.match(stripeReducer, /order:\s*\{\s*source:\s*OrderSource\.DIRECT\s*\}/);
-  assert.match(storefrontScript, /cart\/add\.js/);
+  // The Shopify Ajax cart handoff lives in the lazily loaded cart asset.
+  assert.match(cartScript, /cart\/add\.js/);
   assert.doesNotMatch(storefrontScript, /stripe|\/api\/v1\/checkout-sessions/i);
+  assert.doesNotMatch(cartScript, /stripe|\/api\/v1\/checkout-sessions/i);
   assert.doesNotMatch(appHome, /stripe|\/checkout/i);
 });
 
@@ -503,7 +506,9 @@ test("ships minimum Shopify scopes, mandatory compliance topics, app proxy, and 
   assert.match(block, /"target":\s*"section"/);
   assert.match(block, /"templates":\s*\["product"\]/);
   assert.match(block, /data-coordinate-studio/);
-  assert.match(script, /cart\/add\.js/);
+  // The controller loads the cart handoff lazily instead of calling the Ajax cart itself.
+  assert.match(script, /engine\.js","cart\.js"/);
+  assert.doesNotMatch(script, /cart\/add\.js/);
   assert.match(script, /\.style\.objectFit=[^;]+\.preview\.transform\.imageFit/);
   assert.match(stylesheet, /container-type:\s*inline-size/);
   assert.match(stylesheet, /@container\s*\(max-width:\s*699px\)/);
@@ -514,6 +519,11 @@ test("ships minimum Shopify scopes, mandatory compliance topics, app proxy, and 
   assert.doesNotMatch(catalogManager, /name="shopDomain"|action="\/api\/v1\/storefront\/shopify\/connect"/);
   assert.match(connectRoute, /SHOPIFY_INSTALL_FROM_SHOPIFY_REQUIRED/);
   assert.doesNotMatch(connectRoute, /buildShopifyAuthorizationUrl|normalizeShopifyShopDomain|createShopifyOAuthState/);
-  assert.match(repository, /_coordinate_studio_design/);
+  // The cart property name is a shared domain constant used by approval and the checkout rule.
+  assert.match(repository, /\[DESIGN_LINE_PROPERTY\]/);
+  assert.match(
+    await readFile(new URL("../lib/domain/storefront/personalization-fee.ts", import.meta.url), "utf8"),
+    /DESIGN_LINE_PROPERTY = "_coordinate_studio_design"/,
+  );
   assert.doesNotMatch(script, /unitPrice|priceCents|tenantId|customerEmail|analytics/i);
 });

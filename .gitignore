@@ -50,3 +50,8 @@ next-env.d.ts
 # Build & export artifacts
 extensions/coordinate-studio.zip
 output/
+
+# Shopify extension dependencies and build output
+extensions/*/node_modules/
+extensions/*/dist/
+extensions/*/generated/

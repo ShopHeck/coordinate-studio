@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   extractShopifyBearerToken,
   ShopifySessionTokenError,
+  verifyShopifyBuyerSessionToken,
   verifyShopifySessionToken,
 } from "@/lib/security/shopify-session-token";
 
@@ -112,5 +113,68 @@ describe("Shopify session token verification", () => {
     }))).toBe(jwt);
     expect(() => extractShopifyBearerToken(new Request("https://app.example.com")))
       .toThrowError(ShopifySessionTokenError);
+  });
+});
+
+async function buyerToken(overrides: Record<string, unknown> = {}, omit: string[] = []) {
+  const nowSeconds = Math.floor(now.getTime() / 1000);
+  const header = base64Url(encoder.encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
+  const claims: Record<string, unknown> = {
+    dest: "memory-gifts.myshopify.com",
+    aud: clientId,
+    exp: nowSeconds + 300,
+    nbf: nowSeconds,
+    iat: nowSeconds,
+    jti: crypto.randomUUID(),
+    ...overrides,
+  };
+  for (const key of omit) delete claims[key];
+  const payload = base64Url(encoder.encode(JSON.stringify(claims)));
+  return `${header}.${payload}.${await sign(`${header}.${payload}`)}`;
+}
+
+describe("Shopify buyer (checkout / customer account) session tokens", () => {
+  it("derives only the shop from a bare-domain destination without a customer", async () => {
+    const verified = await verifyShopifyBuyerSessionToken({ token: await buyerToken(), clientId, clientSecret, now });
+    expect(verified.shopDomain).toBe("memory-gifts.myshopify.com");
+  });
+
+  it("accepts the https destination form", async () => {
+    const verified = await verifyShopifyBuyerSessionToken({
+      token: await buyerToken({ dest: "https://memory-gifts.myshopify.com" }),
+      clientId,
+      clientSecret,
+      now,
+    });
+    expect(verified.shopDomain).toBe("memory-gifts.myshopify.com");
+  });
+
+  it("rejects other apps, non-Shopify destinations, bad signatures, and expiry", async () => {
+    await expect(verifyShopifyBuyerSessionToken({ token: await buyerToken({ aud: "other" }), clientId, clientSecret, now }))
+      .rejects.toMatchObject({ reason: "AUDIENCE" });
+    await expect(verifyShopifyBuyerSessionToken({ token: await buyerToken({ dest: "evil.example.com" }), clientId, clientSecret, now }))
+      .rejects.toMatchObject({ reason: "DESTINATION" });
+    await expect(verifyShopifyBuyerSessionToken({ token: await buyerToken({ dest: "memory-gifts.myshopify.com/admin" }), clientId, clientSecret, now }))
+      .rejects.toBeInstanceOf(ShopifySessionTokenError);
+    await expect(verifyShopifyBuyerSessionToken({ token: await buyerToken(), clientId, clientSecret: "wrong", now }))
+      .rejects.toMatchObject({ reason: "SIGNATURE" });
+    const nowSeconds = Math.floor(now.getTime() / 1000);
+    await expect(verifyShopifyBuyerSessionToken({
+      token: await buyerToken({ iat: nowSeconds - 400, nbf: nowSeconds - 400, exp: nowSeconds - 100 }),
+      clientId,
+      clientSecret,
+      now,
+    })).rejects.toMatchObject({ code: "SHOPIFY_SESSION_TOKEN_EXPIRED" });
+    await expect(verifyShopifyBuyerSessionToken({
+      token: await buyerToken({ exp: nowSeconds + 3600 }),
+      clientId,
+      clientSecret,
+      now,
+    })).rejects.toMatchObject({ reason: "LIFETIME" });
+  });
+
+  it("does not accept a buyer token where staff identity is required", async () => {
+    await expect(verifyShopifySessionToken({ token: await buyerToken(), clientId, clientSecret, now }))
+      .rejects.toMatchObject({ reason: "CLAIMS" });
   });
 });

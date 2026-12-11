@@ -170,3 +170,70 @@ export async function verifyShopifySessionToken(input: {
     claims: payload.data,
   };
 }
+
+const buyerPayloadSchema = z.object({
+  dest: z.string().min(1).max(255),
+  aud: z.union([z.string().min(1), z.array(z.string().min(1)).min(1)]),
+  exp: z.number().int().positive(),
+  nbf: z.number().int().nonnegative(),
+  iat: z.number().int().nonnegative(),
+  jti: z.string().min(1).max(255).optional(),
+  sub: z.string().min(1).max(128).optional(),
+}).passthrough();
+
+export type ShopifyBuyerSessionContext = {
+  shopDomain: string;
+  expiresAt: Date;
+};
+
+function shopFromBuyerDestination(destination: string) {
+  // Checkout and customer-account tokens carry a bare shop domain; accept the
+  // https URL form too, but nothing with a path, port, credentials, or query.
+  const candidate = destination.includes("://") ? destination : `https://${destination}`;
+  return shopFromDestination(candidate);
+}
+
+/**
+ * Verifies a checkout / customer-account UI extension session token. These
+ * tokens identify only the shop (and optionally a customer); they never carry
+ * staff or tenant authority, so callers must treat them as shop-scoped buyer
+ * context only.
+ */
+export async function verifyShopifyBuyerSessionToken(input: {
+  token: string;
+  clientId: string;
+  clientSecret: string;
+  now?: Date;
+  clockToleranceSeconds?: number;
+}): Promise<ShopifyBuyerSessionContext> {
+  const [encodedHeader, encodedPayload, encodedSignature, ...rest] = input.token.split(".");
+  if (!encodedHeader || !encodedPayload || !encodedSignature || rest.length > 0) {
+    throw new ShopifySessionTokenError("SHOPIFY_SESSION_TOKEN_INVALID");
+  }
+  const header = headerSchema.safeParse(decodeBase64UrlJson(encodedHeader));
+  const payload = buyerPayloadSchema.safeParse(decodeBase64UrlJson(encodedPayload));
+  if (!header.success) throw new ShopifySessionTokenError("SHOPIFY_SESSION_TOKEN_INVALID", "HEADER");
+  if (!payload.success) throw new ShopifySessionTokenError("SHOPIFY_SESSION_TOKEN_INVALID", "CLAIMS");
+
+  const expected = await expectedSignature(`${encodedHeader}.${encodedPayload}`, input.clientSecret);
+  const provided = decodeBase64UrlBytes(encodedSignature);
+  if (!constantTimeBytesEqual(expected, provided)) throw new ShopifySessionTokenError("SHOPIFY_SESSION_TOKEN_INVALID", "SIGNATURE");
+
+  const audiences = Array.isArray(payload.data.aud) ? payload.data.aud : [payload.data.aud];
+  if (!audiences.includes(input.clientId)) throw new ShopifySessionTokenError("SHOPIFY_SESSION_TOKEN_INVALID", "AUDIENCE");
+
+  const shopDomain = shopFromBuyerDestination(payload.data.dest);
+  const nowSeconds = Math.floor((input.now ?? new Date()).getTime() / 1000);
+  const tolerance = input.clockToleranceSeconds ?? 5;
+  if (payload.data.exp <= nowSeconds - tolerance) {
+    throw new ShopifySessionTokenError("SHOPIFY_SESSION_TOKEN_EXPIRED", "EXPIRED");
+  }
+  if (payload.data.nbf > nowSeconds + tolerance || payload.data.iat > nowSeconds + tolerance) {
+    throw new ShopifySessionTokenError("SHOPIFY_SESSION_TOKEN_INVALID", "NOT_YET_VALID");
+  }
+  // Buyer tokens are documented at five minutes; allow a small margin only.
+  if (payload.data.exp <= payload.data.iat || payload.data.exp - payload.data.iat > 360) {
+    throw new ShopifySessionTokenError("SHOPIFY_SESSION_TOKEN_INVALID", "LIFETIME");
+  }
+  return { shopDomain, expiresAt: new Date(payload.data.exp * 1000) };
+}
