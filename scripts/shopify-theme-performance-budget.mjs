@@ -10,7 +10,7 @@ const files = {
 
 const budgets = {
   javascript: 10_000,
-  stylesheet: 12_000,
+  stylesheet: 12_500,
   liquid: 10_000,
   totalGzip: 12_000,
 };

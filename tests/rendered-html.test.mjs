@@ -515,7 +515,10 @@ test("ships minimum Shopify scopes, mandatory compliance topics, app proxy, and 
   assert.match(stylesheet, /grid-template-columns:\s*minmax\(0,\s*\.95fr\)\s+minmax\(0,\s*1\.05fr\)/);
   assert.doesNotMatch(stylesheet, /grid-template-columns:[^;]*minmax\(320px/);
   assert.ok(Buffer.byteLength(script, "utf8") <= 10_000, "theme JavaScript must remain within Shopify's asset limit");
-  assert.ok(Buffer.byteLength(stylesheet, "utf8") <= 12_000, "theme stylesheet must remain within the launch budget");
+  assert.ok(Buffer.byteLength(stylesheet, "utf8") <= 12_500, "theme stylesheet must remain within the launch budget");
+  // Small engraving areas are unreadable at photo scale; a magnified close-up mirrors the live art.
+  assert.match(script, /cs-personalizer__zoom/);
+  assert.match(stylesheet, /\.cs-personalizer__zoom>i\{inset:12px\}/);
   assert.doesNotMatch(catalogManager, /name="shopDomain"|action="\/api\/v1\/storefront\/shopify\/connect"/);
   assert.match(connectRoute, /SHOPIFY_INSTALL_FROM_SHOPIFY_REQUIRED/);
   assert.doesNotMatch(connectRoute, /buildShopifyAuthorizationUrl|normalizeShopifyShopDomain|createShopifyOAuthState/);

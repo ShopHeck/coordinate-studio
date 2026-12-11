@@ -54,6 +54,13 @@
     const AM = "approval-message";
     const ds = root.dataset;
     const eng = q("engraving");
+    // On the photo the engraving is drawn to physical scale, which is only a few
+    // pixels tall for small areas. A magnified copy below keeps the text legible.
+    const closeup = mk("div");
+    closeup.className = "cs-personalizer__zoom";
+    sa(closeup, "aria-hidden", "true");
+    closeup.hidden = true;
+    q("image-stage").after(closeup);
     const res = q("results");
     const mapBox = q("map");
     const mapImg = q("map-img");
@@ -169,6 +176,8 @@
         const art = mk("i");
         art.style.setProperty("--cs-art", `url("data:image/svg+xml,${encodeURIComponent(E.svg(doc, () => font))}")`);
         eng.replaceChildren(art);
+        closeup.replaceChildren(art.cloneNode());
+        closeup.hidden = false;
         cls(eng, "is-live", true);
         cls(eng, "is-overflow", !doc.fitsSafeArea);
         txt("validation", doc.warnings.map((w) => w.message).join(" "));
@@ -226,6 +235,7 @@
         img.height = pr.heightPx;
         img.style.objectFit = product.preview.transform.imageFit;
         q("image-stage").style.aspectRatio = `${pr.widthPx}/${pr.heightPx}`;
+        closeup.hidden = true;
         eng.style.cssText = `left:${o.leftPercent}%;top:${o.topPercent}%;width:${o.widthPercent}%;height:${o.heightPercent}%;transform:rotate(${o.rotateDeg}deg)`;
         txt("variant-name", variant.name);
         defs = {};

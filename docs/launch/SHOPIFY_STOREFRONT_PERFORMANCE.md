@@ -16,7 +16,7 @@ npm run accept:shopify-theme-performance
 The gate fails when:
 
 - JavaScript exceeds 10,000 raw bytes.
-- CSS exceeds 12,000 raw bytes.
+- CSS exceeds 12,500 raw bytes (raised from 12,000 for the legible engraving close-up; the 12,000-byte combined gzip budget is unchanged).
 - Liquid exceeds 10,000 raw bytes.
 - Combined gzip size exceeds 12,000 bytes.
 - The block contains inline/remote scripts.
