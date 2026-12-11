@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { builtinTemplateDefinition } from "@/lib/domain/design/template-definition";
+
 import { buildDesignDocument } from "@/lib/domain/design/build-document";
 import { snapshot } from "@/lib/domain/production/test-fixtures";
 import {
@@ -56,7 +58,7 @@ describe("design proof links", () => {
 
 describe("customer proof SVG", () => {
   const document = buildDesignDocument({
-    templateSlug: "heart-location",
+    template: builtinTemplateDefinition("heart-location"),
     personalization: { ...snapshot.personalization, primaryText: "M & H" },
     engravingArea: snapshot.engravingArea,
     formattedCoordinates: snapshot.location.formattedCoordinates,

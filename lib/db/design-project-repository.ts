@@ -1,7 +1,6 @@
 import "server-only";
 
 import { DesignStatus, type DesignProject, type Prisma, type PrismaClient } from "@prisma/client";
-import { z } from "zod";
 
 import { withPrisma, withPrismaRead } from "@/lib/db/client";
 import {
@@ -11,10 +10,10 @@ import {
   type UpdateLocationProjectInput,
 } from "@/lib/domain/design/project";
 import { buildDesignDocument } from "@/lib/domain/design/build-document";
+import { resolveTemplateDefinition } from "@/lib/domain/design/template-definition";
 import {
   isStudioCanvasState,
   personalizationSchema,
-  templateSlugs,
   type Personalization,
   type StudioCanvasState,
 } from "@/lib/domain/design/studio";
@@ -251,8 +250,8 @@ async function loadDesignInputs(
       templateProducts: { some: { productId: project.productVariant.productId } },
     },
   });
-  const templateSlug = z.enum(templateSlugs).safeParse(template?.slug);
-  if (!template || !templateSlug.success) throw new DesignProjectRepositoryError("TEMPLATE_NOT_FOUND");
+  const definition = template ? resolveTemplateDefinition(template.canvasDefinition) : null;
+  if (!template || !definition) throw new DesignProjectRepositoryError("TEMPLATE_NOT_FOUND");
   const area = project.productVariant.engravingAreas[0] ?? project.productVariant.product.engravingAreas[0];
   if (!area) throw new DesignProjectRepositoryError("ENGRAVING_AREA_NOT_FOUND");
   const renderProfile = project.productVariant.renderProfiles[0];
@@ -281,13 +280,13 @@ async function loadDesignInputs(
     marginLeftMm: area.marginLeftMm.toNumber(),
   };
   const document = buildDesignDocument({
-    templateSlug: templateSlug.data,
+    template: definition,
     personalization,
     engravingArea,
     formattedCoordinates: project.formattedCoordinates,
     placeLabel: project.placeLabel,
   });
-  return { project, template, document, engravingArea, productPreview };
+  return { project, template, definition, document, engravingArea, productPreview };
 }
 
 export async function saveOwnedDesignPersonalization(input: {
@@ -358,7 +357,7 @@ export async function approveOwnedDesignProject(input: {
       throw new DesignProjectRepositoryError("SAFE_AREA_VIOLATION");
     }
     const personalization = personalizationSchema.parse(current.canvasState.personalization);
-    const { template, document, engravingArea, productPreview } = await loadDesignInputs(
+    const { template, definition, document, engravingArea, productPreview } = await loadDesignInputs(
       transaction as PrismaClient,
       input,
       personalization,
@@ -375,7 +374,7 @@ export async function approveOwnedDesignProject(input: {
       tenantId: current.tenantId,
       productVariantId: current.productVariantId,
       productPreview,
-      template: { id: template.id, slug: template.slug, version: template.version },
+      template: { id: template.id, slug: template.slug, version: template.version, definition },
       location: {
         latitude: current.latitude.toNumber(),
         longitude: current.longitude.toNumber(),

@@ -7,6 +7,7 @@ import { withPrismaRead } from "@/lib/db/client";
 import { previewCatalog } from "@/lib/domain/catalog/preview";
 import { catalogRenderTransformSchema } from "@/lib/domain/catalog/render-profile";
 import type { CatalogEngravingArea, PublicCatalog } from "@/lib/domain/catalog/types";
+import { resolveTemplateDefinition } from "@/lib/domain/design/template-definition";
 
 function serializeArea(area: {
   id: string;
@@ -58,6 +59,7 @@ export async function getPublicCatalog(): Promise<PublicCatalog> {
           name: true,
           description: true,
           version: true,
+          canvasDefinition: true,
           templateProducts: { select: { productId: true }, orderBy: { sortOrder: "asc" } },
         },
       },
@@ -99,14 +101,18 @@ export async function getPublicCatalog(): Promise<PublicCatalog> {
 
   return {
     tenant: { id: tenant.id, slug: tenant.slug, name: tenant.name },
-    templates: tenant.templates.map((template) => ({
-      id: template.id,
-      slug: template.slug,
-      name: template.name,
-      description: template.description,
-      version: template.version,
-      productIds: template.templateProducts.map(({ productId }) => productId),
-    })),
+    templates: tenant.templates.flatMap((template) => {
+      const definition = resolveTemplateDefinition(template.canvasDefinition);
+      return definition ? [{
+        id: template.id,
+        slug: template.slug,
+        name: template.name,
+        description: template.description,
+        version: template.version,
+        definition,
+        productIds: template.templateProducts.map(({ productId }) => productId),
+      }] : [];
+    }),
     source: "database",
     persistent: true,
     products: tenant.products.map((product) => ({

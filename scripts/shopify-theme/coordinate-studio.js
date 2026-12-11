@@ -15,12 +15,6 @@
     if (kids.length) el.append(...kids);
     return el;
   };
-  // Fields each template collects beyond the location (mirrors templateTextField).
-  const FIELDS = {
-    "coordinates-with-names": "primaryText",
-    "coordinates-with-date": "dateText",
-    "location-and-short-message": "message",
-  };
   const scripts = {};
   const loadScript = (src) => scripts[src] ||= new Promise((resolve, reject) => {
     const el = D.createElement("script");
@@ -84,6 +78,9 @@
     let cart;
     let drag;
     let renderSeq = 0;
+    // Template definitions from the server, by template id. They decide which fields,
+    // labels, limits, and fonts the shopper sees; the server re-checks all of them.
+    let defs = {};
 
     async function api(path, payload) {
       const r = await fetch(`${proxy}/${path}`, { method: "POST", headers: HDR, body: JSON.stringify(payload) });
@@ -95,12 +92,13 @@
     const tpl = () => root.querySelector('input[name="templateId"]:checked');
     const val = (n) => (root.querySelector(`[name="${n}"]`)?.value || "").trim();
     const setApprove = () => { approveBtn.disabled = !preview?.doc?.fitsSafeArea || !confirmIn.checked; };
-    const getP = (templateId) => ({
+    const fv = (def, n) => (def?.fields[n] ? val(n) : "");
+    const getP = (templateId, def = defs[templateId]) => ({
       templateId,
-      primaryText: val("primaryText"),
+      primaryText: fv(def, "primaryText"),
       secondaryText: "",
-      dateText: val("dateText"),
-      message: val("message"),
+      dateText: fv(def, "dateText"),
+      message: fv(def, "message"),
       fontFamily: val("fontFamily") || "serif",
       alignment: "center",
       fontScale: N(val("fontScale") || 1),
@@ -121,8 +119,21 @@
       if (focus) root.querySelector(`[data-cs-step="${n}"] h3`)?.focus();
     }
 
-    function updateFields(slug) {
-      qa("field").forEach((f) => { f.hidden = FIELDS[slug] !== f.dataset.csField; });
+    function updateFields(def, init) {
+      if (!def) return;
+      qa("field").forEach((f) => {
+        const r = def.fields[f.dataset.csField];
+        const inp = f.querySelector("input");
+        f.hidden = !r;
+        inp.required = !!r?.required;
+        if (!r) return;
+        f.firstChild.textContent = r.required ? r.label : `${r.label} (optional)`;
+        inp.maxLength = r.maxLength;
+        inp.style.textTransform = r.uppercase ? "uppercase" : "";
+      });
+      const fs = root.querySelector('[name="fontFamily"]');
+      [...fs.options].forEach((o) => { o.hidden = o.disabled = !def.fonts.includes(o.value); });
+      if (init || !def.fonts.includes(fs.value)) fs.value = def.defaultFont;
     }
 
     function updateSummary() {
@@ -142,7 +153,7 @@
         if (seq !== renderSeq) return;
         const formatted = E.formatCoordinates(loc.latitude, loc.longitude, val("coordinateFormat") || "cardinal");
         const doc = E.layout({
-          templateSlug: t.dataset.slug,
+          template: defs[t.value],
           personalization: p,
           engravingArea: product.engravingArea,
           formattedCoordinates: formatted,
@@ -210,18 +221,19 @@
         q("image-stage").style.aspectRatio = `${pr.widthPx}/${pr.heightPx}`;
         eng.style.cssText = `left:${o.leftPercent}%;top:${o.topPercent}%;width:${o.widthPercent}%;height:${o.heightPercent}%;transform:rotate(${o.rotateDeg}deg)`;
         txt("variant-name", variant.name);
+        defs = {};
         q("templates").replaceChildren(...templates.map((t, i) => {
           const inp = mk("input");
+          defs[t.id] = t.definition;
           inp.type = "radio";
           inp.name = "templateId";
           inp.value = t.id;
           inp.checked = !i;
-          inp.dataset.slug = t.slug;
           inp.dataset.name = t.name;
           return mk("label", "", inp, mk("span", "", mk("strong", t.name), mk("small", t.description || "Engraving")));
         }));
         const first = tpl();
-        if (first) updateFields(first.dataset.slug);
+        if (first) updateFields(defs[first.value], 1);
         hide(true, "status", "fallback");
         hide(false, "workspace");
         setStep(1, false);
@@ -334,7 +346,7 @@
       } else if (step === 2) renderPreview();
     });
     on(root, "change", (e) => {
-      if (e.target.name === "templateId") updateFields(e.target.dataset.slug);
+      if (e.target.name === "templateId") updateFields(defs[e.target.value]);
       if (step === 2) renderPreview();
     });
 

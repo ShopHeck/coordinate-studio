@@ -175,6 +175,17 @@ No new access scopes. Two new UI extensions, both opt-in placements by the merch
 - **Deferred:** an order-confirmation email snippet. Liquid cannot sign short-lived URLs, and a long-lived bearer link to the proof is not acceptable.
 - **Unverified until deployed:** that checkout and customer-account `s-image` render an SVG source; that `_`-prefixed line attributes reach the extension on both pages; that relative `/shopify` in the admin block's link opens App Home.
 
+### Merchant-editable design templates (December 11, 2026)
+
+No new access scopes or extensions. Templates are now data rather than six hard-coded names.
+
+- **Definition** (`lib/domain/design/template-definition.ts`, `DesignTemplate.canvasDefinition` schema version 3): ordered lines (coordinates, place name, names, date, message, each with a relative size), an optional compass or heart mark, and the merchant's constraints. Constraints are, per field: label, max length (never above the original 40/30/60), required, and uppercase; plus offered fonts, default font, and the smallest text height to engrave. Zod validates every definition; the database stores only validated ones.
+- **One engine:** the server, the in-app designer, and the storefront engine all lay out from the definition. The storefront no longer infers anything from template names; it shows the fields, labels, limits, and fonts each definition allows. The server re-checks every constraint at approval (too long, missing required text, disallowed font, text below the minimum height all block approval).
+- **Editing:** App Home → Templates. Merchants edit constraints, create a template from one of the six base layouts, or archive one. Edits are version-checked and bump the version. Archiving is refused while it is any product's only template. Free-form layout editing (moving or resizing lines) is deferred.
+- **Orders never change:** each approved snapshot now carries the exact definition it was approved against, alongside the template id and version.
+- **Existing data:** starter templates seeded before this change (schema version 2) are read as their built-in layout with the original limits, so nothing needs migrating. Starters are now seeded once per slug, so an edited or archived starter is never recreated.
+- **Cart text** ("Engraving" line property) now comes from the approved document, so it matches what is engraved (including uppercase) and never includes text from a field the chosen template does not use.
+
 ### Sprint 10 paid-order production
 
 The same raw-body webhook route now accepts config-managed `orders/paid`. Shopify HMAC and permanent shop domain are verified before the shop resolves an active connection and tenant. The subscription requests only order/line identifiers, order label, currency/current totals, financial status, processing time, and `line_items`; the reducer immediately discards all unmodeled fields and never stores buyer identity or address data.

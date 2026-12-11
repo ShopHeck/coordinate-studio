@@ -93,7 +93,8 @@ Every production query includes trusted `tenantId`. Job transitions update by `(
 
 Sprint 8 requires no new migration. It activates the existing `EngravingArea`, `ProductTemplate`, `StorefrontMediaAsset`, and `ProductRenderProfile` structures rather than introducing a parallel calibration store. Important searchable dimensions/material/template relationships remain typed columns/relations; only the allowlisted presentation transform is JSON.
 
-- First embedded bootstrap idempotently provisions six starter materials and six active design templates for a new Shopify tenant. Existing tenant-authored rows are not overwritten.
+- First embedded bootstrap idempotently provisions six starter materials and six active design templates for a new Shopify tenant. Existing tenant-authored rows are not overwritten. Since December 11, 2026 each starter is seeded once per slug (any version or status), so edited or archived starters are never recreated.
+- `DesignTemplate.canvasDefinition` holds a schema version 3 template definition (lines, optional mark, field rules, fonts, minimum text height) validated by `templateDefinitionSchema`. Older version 2 rows resolve to their built-in layout at read time. Merchant edits bump `version` under an optimistic check; archiving sets `status = ARCHIVED` and removes the template's product links. No migration is required.
 - Variant calibration upserts one physical engraving area, assigns the tenant-owned material/templates, and records a versioned render profile against one immutable ready media asset.
 - Expected `updatedAt` values prevent silent concurrent calibration writes.
 - Approving a profile records actor/time and supersedes the prior approved version.

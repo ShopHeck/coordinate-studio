@@ -1,3 +1,6 @@
+import { builtinTemplateDefinition } from "@/lib/domain/design/template-definition";
+import { templateSlugs } from "@/lib/domain/design/layout";
+
 import type { PublicCatalog } from "./types";
 
 export const previewCatalog: PublicCatalog = {
@@ -21,6 +24,7 @@ export const previewCatalog: PublicCatalog = {
     name,
     description,
     version: 1,
+    definition: builtinTemplateDefinition(templateSlugs.find((key) => key === slug) ?? "minimal-coordinates"),
     productIds: ["00000000-0000-4000-8000-000000000101"],
   })),
   products: [

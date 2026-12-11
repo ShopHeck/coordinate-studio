@@ -14,6 +14,7 @@ import {
   storefrontStarterMaterials,
   storefrontStarterTemplates,
 } from "@/lib/domain/catalog/starter-kit";
+import { builtinTemplateDefinition } from "@/lib/domain/design/template-definition";
 
 export class ShopifyMerchantRepositoryError extends Error {
   constructor(public readonly code: "SHOPIFY_TENANT_UNAVAILABLE") {
@@ -116,30 +117,23 @@ export function ensureShopifyCalibrationDefaults(tenantId: string) {
         },
       });
     }
+    // Seed each starter once. Merchants edit (bumping the version) or archive them, so
+    // look up by slug across every version and status rather than by version 1.
     for (const template of storefrontStarterTemplates) {
-      await transaction.designTemplate.upsert({
-        where: {
-          tenantId_slug_version: {
-            tenantId,
-            slug: template.slug,
-            version: 1,
-          },
-        },
-        update: {},
-        create: {
+      const existing = await transaction.designTemplate.findFirst({
+        where: { tenantId, slug: template.slug },
+        select: { id: true },
+      });
+      if (existing) continue;
+      await transaction.designTemplate.create({
+        data: {
           tenantId,
           slug: template.slug,
           name: template.name,
           description: template.description,
           version: 1,
           status: ProductStatus.ACTIVE,
-          canvasDefinition: {
-            schemaVersion: 2,
-            widthMm: 40,
-            heightMm: 15,
-            layoutKey: template.slug,
-            slots: [...template.slots],
-          },
+          canvasDefinition: builtinTemplateDefinition(template.slug) as unknown as Prisma.InputJsonObject,
         },
       });
     }
