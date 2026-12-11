@@ -39,6 +39,10 @@ The embedded shell sends a Shopify-compatible frame-ancestor policy, `private, n
 
 Shopify may include a short-lived ID token in the embedded launch URL. Next.js incoming-request logging ignores `/shopify` so the complete query string cannot enter development or application logs. Operational events log only stable redacted codes.
 
+## Releasing extensions
+
+Each Shopify extension with code (`coordinate-studio-checkout-rules`, `coordinate-studio-order-admin`, `coordinate-studio-order-proof`) has its own `package.json` and lockfile, which a root `npm install` does not install. Release with `npm run shopify:deploy:production` (or `:staging`): it installs every extension's dependencies (`npm run extensions:install`) and then runs `shopify app deploy` for that config through `npx @shopify/cli@latest`, so a local tool that shadows the `shopify` command cannot interfere. Database migrations are not part of this step; production Vercel deployments apply them (see `docs/engineering/DATABASE.md` → "Applying migrations on deploy").
+
 ## Installation boundary
 
 Installation and reconnection start only from Shopify's App Store, Developer Dashboard test-install page, or Shopify Admin. `/dashboard/products` manages an existing verified connection but presents no shop-domain field. The retired `connect` route cannot initiate OAuth, and old `install`/`callback` links perform no token exchange. The tester never copies an API key, admin token, webhook URL, client secret, or encryption key.

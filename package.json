@@ -68,7 +68,10 @@
     "db:status": "prisma migrate status",
     "db:seed": "tsx prisma/seed.ts",
     "check": "npm run typecheck && npm run lint && npm run db:validate && npm run check:shopify-theme && npm run build && npm run test",
-    "generate:glyph-fonts": "node scripts/generate-glyph-fonts.mjs"
+    "generate:glyph-fonts": "node scripts/generate-glyph-fonts.mjs",
+    "extensions:install": "npm --prefix extensions/coordinate-studio-checkout-rules install && npm --prefix extensions/coordinate-studio-order-admin install && npm --prefix extensions/coordinate-studio-order-proof install",
+    "shopify:deploy:production": "npm run extensions:install && npx @shopify/cli@latest app deploy --config production",
+    "shopify:deploy:staging": "npm run extensions:install && npx @shopify/cli@latest app deploy --config staging"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.8.0",
