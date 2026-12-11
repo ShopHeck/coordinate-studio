@@ -4,6 +4,10 @@ Date: December 11, 2026. Scope: the Shopify path a merchant and shopper actually
 
 Bottom line: the platform's trust boundaries are strong. The product itself is narrow. The layout engine only produces good results on a small band of engraving sizes, the preview the shopper approves is not rendered with the same font as the production file, merchants cannot charge for personalization, and nothing flows back into Shopify Admin. Those four items limit who can use the app and how much they would pay for it more than anything else.
 
+## Status
+
+- December 11, 2026: items 1, 2, 4, and 16 implemented (size-relative layout, shared outline fonts and renderer with vector-path production export, keyboard map and 44 px controls, one engine shared by server and storefront). See `docs/engineering/ARCHITECTURE.md` → "Layout and typography contract".
+
 ## P0: correctness and trust
 
 ### 1. Layout uses absolute millimetres, so it fits only ~24–40 mm × 4–6 mm areas

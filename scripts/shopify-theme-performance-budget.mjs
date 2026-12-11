@@ -53,8 +53,32 @@ assert.match(contents.stylesheet, /grid-template-columns:\s*minmax\(0,\s*\.95fr\
 assert.doesNotMatch(contents.stylesheet, /grid-template-columns:[^;]*minmax\(320px/);
 assert.match(contents.javascript, /\.style\.objectFit\s*=\s*[^;]+\.preview\.transform\.imageFit/);
 
+// Lazily loaded assets: the shared layout engine and one outline font per family. They
+// are fetched only after a shopper engages with the block, so they are budgeted
+// separately from the eager product-page payload above.
+const lazyBudgets = { engine: { raw: 12_000, gzip: 5_000 }, font: { gzip: 60_000 } };
+const assetsUrl = new URL("../extensions/coordinate-studio/assets/", import.meta.url);
+const engine = await readFile(new URL("coordinate-studio-engine.js", assetsUrl), "utf8");
+assert.ok(Buffer.byteLength(engine) <= lazyBudgets.engine.raw, "THEME_ENGINE_BUDGET_EXCEEDED");
+assert.ok(gzipSync(engine, { level: 9 }).byteLength <= lazyBudgets.engine.gzip, "THEME_ENGINE_GZIP_BUDGET_EXCEEDED");
+assert.doesNotMatch(engine, /XMLHttpRequest|fetch\(|eval\(|new Function|document\.write|localStorage|sessionStorage/);
+assert.doesNotMatch(engine, /[^\x00-\x7f]/, "THEME_ENGINE_MUST_BE_ASCII");
+assert.doesNotMatch(contents.javascript, /[^\x00-\x7f]/, "THEME_CONTROLLER_MUST_BE_ASCII");
+const lazyGzip = { engine: gzipSync(engine, { level: 9 }).byteLength };
+for (const family of ["serif", "sans", "condensed"]) {
+  const font = await readFile(new URL(`coordinate-studio-font-${family}.js`, assetsUrl), "utf8");
+  lazyGzip[family] = gzipSync(font, { level: 9 }).byteLength;
+  assert.ok(lazyGzip[family] <= lazyBudgets.font.gzip, `THEME_FONT_${family.toUpperCase()}_BUDGET_EXCEEDED`);
+  assert.match(font, /SIL Open Font License/, "THEME_FONT_LICENSE_NOTICE_REQUIRED");
+  assert.doesNotMatch(font, /[^\x00-\x7f]/, "THEME_FONT_MUST_BE_ASCII");
+  assert.doesNotMatch(contents.liquid, new RegExp(`font-${family}`), "THEME_FONTS_MUST_LOAD_LAZILY");
+}
+assert.match(contents.liquid, /data-cs-engine="\{\{ 'coordinate-studio-engine\.js' \| asset_url \}\}"/);
+assert.doesNotMatch(contents.javascript, /CoordinateStudioFonts\.\w+\s*=/, "THEME_CONTROLLER_MUST_NOT_INLINE_FONTS");
+
 console.log(JSON.stringify({
   passed: true,
+  lazyGzip,
   rawBytes,
   gzipBytes,
   totalGzipBytes: Object.values(gzipBytes).reduce((total, bytes) => total + bytes, 0),

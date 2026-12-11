@@ -4,13 +4,8 @@
   const M = Math;
   const N = Number;
   const D = document;
-  const FONTS = {
-    serif: "Cormorant Garamond,Georgia,serif",
-    sans: "DM Sans,Avenir Next,sans-serif",
-    condensed: "DIN Condensed,Arial Narrow,sans-serif",
-  };
   const HDR = { "content-type": "application/json", accept: "application/json" };
-  const on = (el, ev, fn) => el.addEventListener(ev, fn);
+  const on = (el, ev, fn, o) => el.addEventListener(ev, fn, o);
   const obs = (el, fn, o) => new MutationObserver(fn).observe(el, o);
   const cls = (el, k, v) => el.classList.toggle(k, v);
   const sa = (el, k, v) => el.setAttribute(k, v);
@@ -20,6 +15,21 @@
     if (kids.length) el.append(...kids);
     return el;
   };
+  // Fields each template collects beyond the location (mirrors templateTextField).
+  const FIELDS = {
+    "coordinates-with-names": "primaryText",
+    "coordinates-with-date": "dateText",
+    "location-and-short-message": "message",
+  };
+  const scripts = {};
+  const loadScript = (src) => scripts[src] ||= new Promise((resolve, reject) => {
+    const el = D.createElement("script");
+    el.src = src;
+    el.async = true;
+    el.onload = resolve;
+    el.onerror = () => { delete scripts[src]; reject(new Error("UNAVAILABLE")); };
+    D.head.append(el);
+  });
   const errMsg = (e) => {
     const c = e?.message || "";
     return c.includes("PAUSED") ? "Personalization paused."
@@ -28,86 +38,6 @@
       : c.includes("EXPIRED") ? "Session expired. Reload."
       : "Service unavailable.";
   };
-
-  function fmtCoords(lat, lng, fmt) {
-    const a = M.abs;
-    const fx = (v, n = 6) => v.toFixed(n);
-    const lc = lat >= 0 ? "N" : "S";
-    const gc = lng >= 0 ? "E" : "W";
-    if (fmt[0] === "s") return `${lat > 0 ? "+" : ""}${fx(lat)}, ${lng > 0 ? "+" : ""}${fx(lng)}`;
-    if (fmt === "compact") return `${fx(a(lat), 4)}${lc} ${fx(a(lng), 4)}${gc}`;
-    if (fmt.length === 15) return `${fx(lat)}°, ${fx(lng)}°`;
-    const pair = (fn) => `${fn(lat)} ${lc}, ${fn(lng)} ${gc}`;
-    if (fmt[8] === "d") {
-      return pair((v) => {
-        let d = M.floor(a(v));
-        let m = N(fx((a(v) - d) * 60, 3));
-        if (m === 60) { d += 1; m = 0; }
-        return `${d}° ${fx(m, 3)}′`;
-      });
-    }
-    if (fmt[8] === "m") {
-      return pair((v) => {
-        const h = M.round(a(v) * 36e4);
-        const r = h % 36e4;
-        return `${M.floor(h / 36e4)}° ${M.floor(r / 6e3)}′ ${fx((r % 6e3) / 100, 2)}″`;
-      });
-    }
-    return pair((v) => `${fx(a(v))}°`);
-  }
-
-  function buildDoc(slug, p, a, coords, label) {
-    const { widthMm: aw, heightMm: ah, marginLeftMm: sx, marginTopMm: sy, marginRightMm: sr, marginBottomMm: sb } = a;
-    const sw = aw - sx - sr;
-    const sh = ah - sy - sb;
-    const cx = sx + sw / 2;
-    const cy = sy + sh / 2;
-    const s = p.fontScale;
-    const ff = p.fontFamily;
-    const cf = ff === "serif" ? .49 : ff === "condensed" ? .43 : .53;
-    const els = [];
-    const warns = [];
-    const push = (role, c, x, y, w, h, fs) => {
-      els.push([c, `left:${(x / aw) * 100}%;top:${(y / ah) * 100}%;width:${(w / aw) * 100}%;height:${(h / ah) * 100}%;font-family:${FONTS[ff] || FONTS.serif};font-size:${M.max(10, (fs / ah) * 95)}cqh`]);
-      if (x < sx - .001 || y < sy - .001 || x + w > sx + sw + .001 || y + h > sy + sh + .001) {
-        warns.push(`${role} exceeds safe area.`);
-      }
-    };
-    const add = (role, c, x, y, fs) => {
-      const w = c.length * fs * cf + M.max(0, c.length - 1) * .04;
-      const h = fs * 1.12;
-      push(role, c, x - w / 2, y - h / 2, w, h, fs);
-    };
-    const pl = label || "Selected place";
-    const req = (v, m) => { if (!v) warns.push(`Add ${m}.`); };
-    let kx = cx;
-    let ky = cy;
-    let ks = 1.2;
-
-    if (slug.endsWith("date")) {
-      req(p.dateText, "a date");
-      add("Date", p.dateText || "Add a date", cx, cy - 1.5, 1.05 * s);
-      ky = cy + 1.15; ks = .92;
-    } else if (slug.endsWith("names")) {
-      req(p.primaryText, "names");
-      add("Names", p.primaryText || "Add names", cx, cy - 1.4, 1.25 * s);
-      ky = cy + 1.2; ks = .88;
-    } else if (slug[2] === "m") {
-      push("Icon", "⌖", cx - 11.9, cy - 1.075, 2.15, 2.15, 1.9);
-      kx = cx + 1.1; ks = .92;
-    } else if (slug[0] === "h") {
-      push("Icon", "♥", cx - 11.8, cy - 1.1, 2.2, 2.2, 1.9);
-      add("Place", pl, cx + 1.2, cy - 1.25, 1.02 * s);
-      kx = cx + 1.2; ky = cy + 1.05; ks = .82;
-    } else if (slug[0] === "l") {
-      req(p.message, "a message");
-      add("Place", pl, cx, cy - 1.75, .88 * s);
-      add("Message", p.message || "Add a message", cx, cy, 1.08 * s);
-      ky = cy + 1.85; ks = .72;
-    }
-    add("Coordinates", coords, kx, ky, ks * s);
-    return { els, warns, fit: !warns.length };
-  }
 
   function shiftLatLng(lat, lng, dx, dy, z) {
     const w = 512 * (2 ** z);
@@ -137,6 +67,12 @@
     const approveBtn = q("approve");
     const confirmIn = q("confirm");
     const proxy = ds.proxyPath || "/apps/coordinate-studio";
+    // The layout engine and outline fonts load on first use, not with the product page.
+    const engine = async (family) => {
+      await loadScript(ds.csEngine);
+      await loadScript(ds.csEngine.replace("engine.js", `font-${family}.js`));
+      return [self.CoordinateStudioEngine, self.CoordinateStudioFonts[family]];
+    };
     let session;
     let product;
     let loc;
@@ -147,6 +83,7 @@
     let startSeq = 0;
     let cart;
     let drag;
+    let renderSeq = 0;
 
     async function api(path, payload) {
       const r = await fetch(`${proxy}/${path}`, { method: "POST", headers: HDR, body: JSON.stringify(payload) });
@@ -157,7 +94,7 @@
 
     const tpl = () => root.querySelector('input[name="templateId"]:checked');
     const val = (n) => (root.querySelector(`[name="${n}"]`)?.value || "").trim();
-    const setApprove = () => { approveBtn.disabled = !preview?.doc?.fit || !confirmIn.checked; };
+    const setApprove = () => { approveBtn.disabled = !preview?.doc?.fitsSafeArea || !confirmIn.checked; };
     const getP = (templateId) => ({
       templateId,
       primaryText: val("primaryText"),
@@ -185,10 +122,7 @@
     }
 
     function updateFields(slug) {
-      qa("field").forEach((f) => {
-        const k = f.dataset.csField[0];
-        f.hidden = !(k === "p" ? slug.endsWith("names") : k === "d" ? slug.endsWith("date") : slug[0] === "l");
-      });
+      qa("field").forEach((f) => { f.hidden = FIELDS[slug] !== f.dataset.csField; });
     }
 
     function updateSummary() {
@@ -202,28 +136,40 @@
       const t = tpl();
       if (!product || !loc || !t) return;
       cart = null;
-      const formatted = fmtCoords(loc.latitude, loc.longitude, val("coordinateFormat") || "cardinal");
-      const doc = buildDoc(t.dataset.slug, getP(t.value), product.engravingArea, formatted, loc.label);
-      preview = { formatted, doc };
-
-      eng.replaceChildren(...doc.els.map(([c, css]) => {
-        const el = mk("span", c);
-        sa(el, "data-cs-element", "");
-        el.style.cssText = css;
-        return el;
-      }));
-      cls(eng, "is-live", true);
-      cls(eng, "is-overflow", !doc.fit);
-      txt("validation", doc.warns.join(" "));
-      q('next="3"').disabled = !doc.fit;
-      setApprove();
-      if (step === 3) updateSummary();
+      const p = getP(t.value);
+      const seq = ++renderSeq;
+      engine(p.fontFamily).then(([E, font]) => {
+        if (seq !== renderSeq) return;
+        const formatted = E.formatCoordinates(loc.latitude, loc.longitude, val("coordinateFormat") || "cardinal");
+        const doc = E.layout({
+          templateSlug: t.dataset.slug,
+          personalization: p,
+          engravingArea: product.engravingArea,
+          formattedCoordinates: formatted,
+          placeLabel: loc.label,
+          font,
+        });
+        preview = { formatted, doc };
+        // The outline SVG is used as a mask so the finish colour stays in CSS.
+        const art = mk("i");
+        art.style.setProperty("--cs-art", `url("data:image/svg+xml,${encodeURIComponent(E.svg(doc, () => font))}")`);
+        eng.replaceChildren(art);
+        cls(eng, "is-live", true);
+        cls(eng, "is-overflow", !doc.fitsSafeArea);
+        txt("validation", doc.warnings.map((w) => w.message).join(" "));
+        q('next="3"').disabled = !doc.fitsSafeArea;
+        setApprove();
+        if (step === 3) updateSummary();
+      }, (e) => {
+        if (seq === renderSeq) txt("validation", errMsg(e));
+      });
     }
 
     function refreshMap() {
       if (!loc) return;
       hide(false, "map-wrap");
-      txt("map-coords", fmtCoords(loc.latitude, loc.longitude, "compact"));
+      const { latitude: la, longitude: lo } = loc;
+      txt("map-coords", `${M.abs(la).toFixed(4)}${la < 0 ? "S" : "N"} ${M.abs(lo).toFixed(4)}${lo < 0 ? "W" : "E"}`);
       clearTimeout(mapTimer);
       mapTimer = setTimeout(() => {
         mapImg.style.transform = "";
@@ -338,6 +284,28 @@
       }
     };
     ["down", "move", "up"].forEach((t) => on(mapBox, `pointer${t}`, onPtr));
+
+    // Keyboard: arrows nudge the pin (Shift for larger steps), +/- zoom.
+    on(mapBox, "keydown", (e) => {
+      if (!loc) return;
+      const k = e.key;
+      const s = e.shiftKey ? 60 : 12;
+      const mv = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[k];
+      if (mv) {
+        e.preventDefault();
+        const [latitude, longitude] = shiftLatLng(loc.latitude, loc.longitude, mv[0], mv[1], zoom);
+        setLoc({ ...loc, latitude, longitude, providerId: undefined });
+      } else if (k === "+" || k === "=" || k === "-") {
+        e.preventDefault();
+        zoom = M.min(18, M.max(2, zoom + (k === "-" ? -1 : 1)));
+        refreshMap();
+      }
+    });
+
+    // Warm the engine as soon as the shopper engages with the block.
+    const warm = () => { engine(val("fontFamily") || "serif").catch(() => {}); };
+    on(root, "pointerdown", warm, { once: true });
+    on(root, "focusin", warm, { once: true });
 
     on(root, "click", (e) => {
       const b = e.target.closest("button");

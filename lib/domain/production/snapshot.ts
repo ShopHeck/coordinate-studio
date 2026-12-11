@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { personalizationSchema, templateSlugs } from "@/lib/domain/design/studio";
 import { catalogRenderTransformSchema } from "@/lib/domain/catalog/render-profile";
+import { DESIGN_FONT_SET } from "@/lib/domain/typography/glyph-font";
 
 const millimeters = z.number().finite().min(0).max(1_000);
 
@@ -29,10 +30,12 @@ const documentElementSchema = z.object({
   fontFamily: z.enum(["serif", "sans", "condensed"]).optional(),
   alignment: z.enum(["left", "center", "right"]).optional(),
   letterSpacingMm: z.number().finite().min(-0.1).max(0.5).optional(),
+  baselineMm: millimeters.optional(),
 }).strict();
 
 const designDocumentSchema = z.object({
-  schemaVersion: z.literal(1),
+  schemaVersion: z.union([z.literal(1), z.literal(2)]),
+  fontSet: z.literal(DESIGN_FONT_SET).optional(),
   engravingArea: engravingAreaSchema,
   safeRect: z.object({
     xMm: millimeters,
@@ -42,12 +45,22 @@ const designDocumentSchema = z.object({
   }).strict(),
   elements: z.array(documentElementSchema).max(40),
   warnings: z.array(z.object({
-    code: z.enum(["OUTSIDE_SAFE_AREA", "MISSING_PERSONALIZATION"]),
+    code: z.enum(["OUTSIDE_SAFE_AREA", "MISSING_PERSONALIZATION", "UNSUPPORTED_CHARACTERS", "TEXT_TOO_SMALL"]),
     elementId: z.string().max(80).optional(),
     message: z.string().max(240),
   }).strict()).max(40),
   fitsSafeArea: z.literal(true),
-}).strict();
+}).strict().superRefine((document, context) => {
+  if (document.schemaVersion !== 2) return;
+  if (!document.fontSet) {
+    context.addIssue({ code: "custom", message: "Outline documents require a font set." });
+  }
+  for (const element of document.elements) {
+    if ((element.type === "text" || element.type === "coordinates") && element.baselineMm === undefined) {
+      context.addIssue({ code: "custom", message: "Outline text elements require a baseline." });
+    }
+  }
+});
 
 export const approvedDesignSnapshotSchema = z.object({
   schemaVersion: z.union([z.literal(1), z.literal(2)]),
