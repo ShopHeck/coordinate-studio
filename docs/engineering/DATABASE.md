@@ -45,6 +45,10 @@ Sprint 4 enables RLS on all application tables and revokes table privileges from
 6. Use expand/migrate/contract for incompatible production changes.
 7. Never edit an already-applied migration.
 
+### Applying migrations on deploy (December 11, 2026)
+
+Production deployments apply migrations themselves. Vercel runs the `vercel-build` script (`scripts/vercel-build.mjs`) instead of `build`: when `VERCEL_ENV=production` it runs `prisma migrate deploy` with the environment's `DIRECT_URL` (falling back to `DATABASE_URL`) before `prisma generate && next build`. Preview deployments skip migrations unless that environment sets `MIGRATE_ON_BUILD=1` (for a staging environment with its own database); `MIGRATE_ON_BUILD=0` turns them off for production. The script refuses to migrate through Supabase's transaction pooler (port 6543), which cannot hold Prisma's migration lock. A failed migration fails the build, and Vercel keeps serving the previous deployment. Because the migration runs before the new code is live, every migration must stay compatible with the code already deployed (expand first, contract in a later release). Nobody needs a local copy of production database secrets to release.
+
 ## Seed behavior
 
 The seed is repeatable and creates one demo tenant, matte-black bar pendant, material, variant, 38 × 8 mm engraving area, six required template records, an SVG-only UV laser profile, and an operator-reviewed material preset. It does not create fake paid orders or provider objects. Optional `SEED_STAFF_USER_ID`, `SEED_STAFF_EMAIL`, and `SEED_STAFF_ROLE` values may grant membership only to an existing real Supabase Auth user.

@@ -25,7 +25,7 @@ Production remains on `https://studio.ourcoordinates.com` and the separately ide
 
 1. Put staging-only credentials in Infisical Staging. Never use populated env files.
 2. Run secret-bearing commands only with `infisical-agent-run --env staging -- <command>`.
-3. Apply reviewed Prisma migrations to staging and confirm `prisma migrate status` before deploying application code.
+3. Apply reviewed Prisma migrations to staging and confirm `prisma migrate status` before deploying application code. A staging Vercel environment can do this on each deploy by setting `MIGRATE_ON_BUILD=1` (see `docs/engineering/DATABASE.md` → "Applying migrations on deploy"); production deployments always do.
 4. Push `supabase/config.toml` only with an explicit `--project-ref cvfigwholxcaspzuyagn` argument.
 5. Deploy the web application to the `coordinate-studio-staging` Vercel project.
 6. Release Shopify configuration with `shopify.app.staging.toml`; the default `shopify.app.toml` is also fail-safe pointed at staging, while `shopify.app.production.toml` remains the explicit production configuration.

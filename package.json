@@ -12,6 +12,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "prisma generate && next build",
+    "vercel-build": "node scripts/vercel-build.mjs",
     "build:shopify-theme": "node scripts/build-shopify-theme.mjs",
     "start": "next start",
     "dev:worker": "WRANGLER_LOG_PATH=.wrangler/wrangler.log vinext dev",
