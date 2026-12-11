@@ -226,14 +226,14 @@ async function loadDesignInputs(
     include: {
       productVariant: {
         include: {
-          engravingAreas: true,
+          engravingAreas: { where: { position: 0 }, orderBy: { createdAt: "asc" } },
           renderProfiles: {
             where: { status: "APPROVED", storefrontMediaAsset: { status: "READY" } },
             orderBy: { version: "desc" },
             take: 1,
             include: { storefrontMediaAsset: true },
           },
-          product: { include: { engravingAreas: true, storefrontLinks: { where: { status: "ACTIVE" }, take: 1 } } },
+          product: { include: { engravingAreas: { where: { position: 0 }, orderBy: { createdAt: "asc" } }, storefrontLinks: { where: { status: "ACTIVE" }, take: 1 } } },
         },
       },
     },

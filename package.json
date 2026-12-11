@@ -30,6 +30,7 @@
     "test:shopify-sprint10": "NODE_OPTIONS='--conditions=react-server' tsx tests/shopify-sprint10-paid-order-flow.ts",
     "test:personalization-fee-db": "NODE_OPTIONS='--conditions=react-server' tsx tests/personalization-fee-database-smoke.ts",
     "test:design-templates-db": "NODE_OPTIONS='--conditions=react-server' tsx tests/design-template-database-smoke.ts",
+    "test:additional-areas-db": "NODE_OPTIONS='--conditions=react-server' tsx tests/additional-areas-database-smoke.ts",
     "recover:shopify-paid-order": "NODE_OPTIONS='--conditions=react-server' tsx scripts/recover-shopify-paid-order.ts",
     "test:shopify-billing-db": "node tests/shopify-billing-database-smoke.mjs",
     "test:shopify-billing-flow": "NODE_OPTIONS='--conditions=react-server' tsx tests/shopify-billing-flow.ts",

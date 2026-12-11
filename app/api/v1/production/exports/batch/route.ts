@@ -49,7 +49,7 @@ export async function GET(request: Request) {
 
     const entries: ZipEntry[] = [];
     const manifestRows: string[] = [
-      "Order,Status,SKU,Product,Variant,Qty,Material,WidthMm,HeightMm,Place,Coordinates,SvgFile",
+      "Order,Status,SKU,Product,Variant,Qty,Material,WidthMm,HeightMm,Place,Coordinates,SvgFile,AdditionalAreas",
     ];
     const usedNames = new Set<string>();
 
@@ -91,6 +91,10 @@ export async function GET(request: Request) {
         item.snapshot?.placeLabel ?? "",
         item.snapshot?.formattedCoordinates ?? "",
         svgName,
+        // Extra areas are extra groups in the same SVG, left to right after the primary area.
+        (item.snapshot?.additionalAreas ?? [])
+          .map((extra) => `${extra.name} ${extra.widthMm}x${extra.heightMm}mm`)
+          .join("; "),
       ].map(csvCell).join(","));
     }
 

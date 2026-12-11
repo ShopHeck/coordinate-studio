@@ -27,7 +27,7 @@ The gate fails when:
 - The lazily loaded cart handoff exceeds 3,000 raw bytes, makes anything but its single `cart/add.js` request, or the eager controller calls `cart/add.js` itself.
 - Any generated asset contains non-ASCII bytes (storefront CDNs may omit a charset).
 
-Lazy assets: `coordinate-studio-cart.js` (loaded only after approval), `coordinate-studio-engine.js` (shared layout and SVG renderer) and
+Lazy assets: `coordinate-studio-cart.js` (loaded only after approval), `coordinate-studio-areas.js` (loaded only for variants with extra engraving areas), `coordinate-studio-engine.js` (shared layout and SVG renderer) and
 `coordinate-studio-font-{serif,sans,condensed}.js` load only after the shopper
 selects a place or interacts with the block; a product-page view that never engages
 downloads none of them. The controller finds them through the block's
@@ -44,6 +44,10 @@ lazy engine 3,436 bytes gzip; fonts 50,156 (serif), 23,941 (sans), and 23,872
 Accepted locally on December 11, 2026 (fee and cart release): 9,071 bytes
 JavaScript, 11,991 bytes CSS, 9,933 bytes Liquid, 9,862 bytes combined eager gzip;
 lazy cart handoff 740 bytes gzip.
+
+Accepted locally on December 11, 2026 (additional engraving areas release): 9,781
+bytes JavaScript, 11,991 bytes CSS, 9,974 bytes Liquid, 10,138 bytes combined eager
+gzip; lazy areas asset 1,612 bytes gzip (4,000 raw budget).
 
 ## Release-candidate browser matrix
 

@@ -68,6 +68,7 @@ const repositoryStatus: Record<DesignTemplateRepositoryError["code"], number> = 
   TEMPLATE_VERSION_CONFLICT: 409,
   TEMPLATE_DEFINITION_INVALID: 422,
   TEMPLATE_LAST_FOR_PRODUCT: 409,
+  TEMPLATE_USED_BY_AREA: 409,
   TEMPLATE_LIMIT_REACHED: 422,
 };
 

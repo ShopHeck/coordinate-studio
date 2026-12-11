@@ -71,6 +71,27 @@ const designDocumentSchema = z.object({
   }
 });
 
+const snapshotTemplateSchema = z.object({
+  id: z.string().uuid(),
+  slug: z.string().regex(/^[a-z0-9][a-z0-9-]{0,79}$/),
+  version: z.number().int().positive(),
+  /** The definition the design was approved against; absent on older snapshots. */
+  definition: templateDefinitionSchema.optional(),
+}).strict();
+
+/**
+ * An additional engraving area the shopper personalized (the back of a pendant, the
+ * inside of a ring). Text only: its template never engraves coordinates.
+ */
+const additionalAreaSnapshotSchema = z.object({
+  engravingArea: engravingAreaSchema,
+  template: snapshotTemplateSchema.extend({ definition: templateDefinitionSchema }).strict(),
+  personalization: personalizationSchema,
+  document: designDocumentSchema,
+}).strict();
+
+export const MAX_SNAPSHOT_ADDITIONAL_AREAS = 3;
+
 export const approvedDesignSnapshotSchema = z.object({
   schemaVersion: z.union([z.literal(1), z.literal(2)]),
   projectId: z.string().uuid(),
@@ -94,13 +115,7 @@ export const approvedDesignSnapshotSchema = z.object({
     renderProfileVersion: z.number().int().positive(),
     transform: catalogRenderTransformSchema,
   }).strict().nullable().optional(),
-  template: z.object({
-    id: z.string().uuid(),
-    slug: z.string().regex(/^[a-z0-9][a-z0-9-]{0,79}$/),
-    version: z.number().int().positive(),
-    /** The definition the design was approved against; absent on older snapshots. */
-    definition: templateDefinitionSchema.optional(),
-  }).strict(),
+  template: snapshotTemplateSchema,
   location: z.object({
     latitude: z.number().finite().min(-90).max(90),
     longitude: z.number().finite().min(-180).max(180),
@@ -114,6 +129,8 @@ export const approvedDesignSnapshotSchema = z.object({
   engravingArea: engravingAreaSchema,
   personalization: personalizationSchema,
   document: designDocumentSchema,
+  /** Absent on snapshots approved before additional areas, and when none were personalized. */
+  additionalAreas: z.array(additionalAreaSnapshotSchema).max(MAX_SNAPSHOT_ADDITIONAL_AREAS).optional(),
 }).strict().superRefine((snapshot, context) => {
   if (snapshot.schemaVersion === 2 && !snapshot.storefrontBinding) {
     context.addIssue({ code: "custom", message: "Version 2 snapshots require a storefront binding." });
@@ -121,12 +138,30 @@ export const approvedDesignSnapshotSchema = z.object({
   if (snapshot.document.engravingArea.id !== snapshot.engravingArea.id) {
     context.addIssue({ code: "custom", message: "Engraving area identity does not match." });
   }
-  const area = snapshot.engravingArea;
-  if (area.marginLeftMm + area.marginRightMm >= area.widthMm) {
-    context.addIssue({ code: "custom", message: "Horizontal margins exceed the engraving area." });
+  const extras = snapshot.additionalAreas ?? [];
+  const areaIds = new Set([snapshot.engravingArea.id]);
+  for (const extra of extras) {
+    if (extra.document.engravingArea.id !== extra.engravingArea.id) {
+      context.addIssue({ code: "custom", message: "Additional engraving area identity does not match." });
+    }
+    if (extra.document.schemaVersion !== 2) {
+      context.addIssue({ code: "custom", message: "Additional areas require outline documents." });
+    }
+    if (extra.document.elements.some((element) => element.type === "coordinates")) {
+      context.addIssue({ code: "custom", message: "Additional areas engrave text only." });
+    }
+    if (areaIds.has(extra.engravingArea.id)) {
+      context.addIssue({ code: "custom", message: "Each engraving area can appear once." });
+    }
+    areaIds.add(extra.engravingArea.id);
   }
-  if (area.marginTopMm + area.marginBottomMm >= area.heightMm) {
-    context.addIssue({ code: "custom", message: "Vertical margins exceed the engraving area." });
+  for (const area of [snapshot.engravingArea, ...extras.map((extra) => extra.engravingArea)]) {
+    if (area.marginLeftMm + area.marginRightMm >= area.widthMm) {
+      context.addIssue({ code: "custom", message: "Horizontal margins exceed the engraving area." });
+    }
+    if (area.marginTopMm + area.marginBottomMm >= area.heightMm) {
+      context.addIssue({ code: "custom", message: "Vertical margins exceed the engraving area." });
+    }
   }
 });
 

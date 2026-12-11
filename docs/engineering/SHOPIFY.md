@@ -186,6 +186,16 @@ No new access scopes or extensions. Templates are now data rather than six hard-
 - **Existing data:** starter templates seeded before this change (schema version 2) are read as their built-in layout with the original limits, so nothing needs migrating. Starters are now seeded once per slug, so an edited or archived starter is never recreated.
 - **Cart text** ("Engraving" line property) now comes from the approved document, so it matches what is engraved (including uppercase) and never includes text from a field the chosen template does not use.
 
+### Additional engraving areas (December 11, 2026)
+
+No new access scopes or extensions. A variant can now carry up to three extra engraving areas besides the main one, for example the back of a pendant, the inside of a ring, or a clasp.
+
+- **Setup:** App Home → product calibration → "Additional engraving areas". Each area has a name shown to shoppers, a size and a uniform safe margin, a text-only template ("Names and Date" or "Short Message", or a merchant template made from those layouts), and an optional "Shoppers must fill this in" switch. The main area must use a template that engraves the location; extra areas must use a text-only one. The server enforces both (422 `STOREFRONT_TEMPLATE_INCOMPATIBLE`).
+- **Storefront:** when a variant has extra areas the controller lazy-loads `coordinate-studio-areas.js` (about 1.6 KB gzip) and adds a fieldset per area, with its own live preview, below the main fields. Empty optional areas are left out. Approval is blocked until required areas have text.
+- **Approval:** the server rebuilds every area document with the shared engine, using only the fields the area's template collects. An empty required area returns 422 `STOREFRONT_AREA_REQUIRED`; an unknown area returns `STOREFRONT_TEMPLATE_UNAVAILABLE`; text outside an area's safe zone blocks approval like the main area. Each extra area adds its own cart line property (`Back: M + A · 12.10.2022`).
+- **Snapshot and production:** the approved snapshot gains an ordered `additionalAreas` list (area geometry, template definition, personalization, document), validated at the boundary. The production SVG places every area side by side in one physical-millimetre file, 5 mm apart, each in a titled `<g id="area-N">`; single-area files are unchanged. The customer proof, the order page, the Shopify Admin production block and the batch manifest (`AdditionalAreas` column) list every area.
+- **Not included:** the hosted designer still edits the main area only; extra areas carry no separate fee; a template that is used by an engraving area cannot be archived (409 `TEMPLATE_USED_BY_AREA`).
+
 ### Sprint 10 paid-order production
 
 The same raw-body webhook route now accepts config-managed `orders/paid`. Shopify HMAC and permanent shop domain are verified before the shop resolves an active connection and tenant. The subscription requests only order/line identifiers, order label, currency/current totals, financial status, processing time, and `line_items`; the reducer immediately discards all unmodeled fields and never stores buyer identity or address data.

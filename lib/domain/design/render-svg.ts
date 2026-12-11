@@ -64,6 +64,25 @@ function textNode(element: DesignDocumentElement, id: string, color: string, fon
 
 const colorPattern = /^#[0-9a-f]{6}$/i;
 
+/**
+ * The engraving nodes of one document, without the surrounding <svg>. Used to place
+ * several engraving areas in one production file; `idPrefix` keeps ids unique.
+ */
+export function renderDesignNodes(document: DesignDocument, fonts: GlyphFontProvider, color = "#000000", idPrefix = "") {
+  if (document.schemaVersion !== 2) throw new Error("UNSUPPORTED_DESIGN_DOCUMENT_VERSION");
+  if (!colorPattern.test(color)) throw new Error("INVALID_DESIGN_COLOR");
+  if (!/^[a-z0-9-]*$/.test(idPrefix)) throw new Error("INVALID_DESIGN_ID_PREFIX");
+  return document.elements.map((element, index) => {
+    const id = `${idPrefix}element-${index + 1}`;
+    if (element.type === "icon") return iconNode(element, id, color);
+    if (element.type === "divider") {
+      const y = element.yMm + element.heightMm / 2;
+      return `<line id="${id}" x1="${n(element.xMm)}" y1="${n(y)}" x2="${n(element.xMm + element.widthMm)}" y2="${n(y)}" stroke="${color}" stroke-width="0.18"/>`;
+    }
+    return textNode(element, id, color, fonts);
+  }).filter(Boolean).join("");
+}
+
 export function renderDesignSvg(document: DesignDocument, fonts: GlyphFontProvider, options: {
   color?: string;
   title?: string;
@@ -78,15 +97,7 @@ export function renderDesignSvg(document: DesignDocument, fonts: GlyphFontProvid
   const size = options.physical
     ? `width="${n(widthMm)}mm" height="${n(heightMm)}mm"`
     : "width=\"100%\" height=\"100%\"";
-  const nodes = document.elements.map((element, index) => {
-    const id = `element-${index + 1}`;
-    if (element.type === "icon") return iconNode(element, id, color);
-    if (element.type === "divider") {
-      const y = element.yMm + element.heightMm / 2;
-      return `<line id="${id}" x1="${n(element.xMm)}" y1="${n(y)}" x2="${n(element.xMm + element.widthMm)}" y2="${n(y)}" stroke="${color}" stroke-width="0.18"/>`;
-    }
-    return textNode(element, id, color, fonts);
-  }).filter(Boolean);
+  const nodes = renderDesignNodes(document, fonts, color);
   const safe = document.safeRect;
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" ${size} viewBox="0 0 ${n(widthMm)} ${n(heightMm)}">`,
@@ -94,7 +105,7 @@ export function renderDesignSvg(document: DesignDocument, fonts: GlyphFontProvid
     options.showSafeArea
       ? `<rect x="${n(safe.xMm)}" y="${n(safe.yMm)}" width="${n(safe.widthMm)}" height="${n(safe.heightMm)}" fill="none" stroke="#bda06b" stroke-width="${n(Math.max(widthMm, heightMm) / 400)}" stroke-dasharray="${n(Math.max(widthMm, heightMm) / 80)}"/>`
       : "",
-    `<g id="engraving">${nodes.join("")}</g>`,
+    `<g id="engraving">${nodes}</g>`,
     "</svg>",
   ].join("");
 }

@@ -29,6 +29,7 @@
     return c.includes("PAUSED") ? "Personalization paused."
       : c.includes("UNAVAILABLE") ? "Unavailable for this option."
       : c.includes("UNSAFE") ? "Text exceeds engraving area."
+      : c.includes("AREA") ? "Complete every required engraving."
       : c.includes("EXPIRED") ? "Session expired. Reload."
       : "Service unavailable.";
   };
@@ -78,6 +79,8 @@
     let cart;
     let drag;
     let renderSeq = 0;
+    // Extra engraving areas (e.g. the back), from a lazy asset; null when none.
+    let areas;
     // Template definitions from the server, by template id. They decide which fields,
     // labels, limits, and fonts the shopper sees; the server re-checks all of them.
     let defs = {};
@@ -91,7 +94,8 @@
 
     const tpl = () => root.querySelector('input[name="templateId"]:checked');
     const val = (n) => (root.querySelector(`[name="${n}"]`)?.value || "").trim();
-    const setApprove = () => { approveBtn.disabled = !preview?.doc?.fitsSafeArea || !confirmIn.checked; };
+    const areasOk = () => !areas || areas.ok();
+    const setApprove = () => { approveBtn.disabled = !preview?.doc?.fitsSafeArea || !areasOk() || !confirmIn.checked; };
     const fv = (def, n) => (def?.fields[n] ? val(n) : "");
     const getP = (templateId, def = defs[templateId]) => ({
       templateId,
@@ -168,7 +172,10 @@
         cls(eng, "is-live", true);
         cls(eng, "is-overflow", !doc.fitsSafeArea);
         txt("validation", doc.warnings.map((w) => w.message).join(" "));
-        q('next="3"').disabled = !doc.fitsSafeArea;
+        return areas?.render(engine);
+      }).then(() => {
+        if (seq !== renderSeq || !preview) return;
+        q('next="3"').disabled = !preview.doc.fitsSafeArea || !areasOk();
         setApprove();
         if (step === 3) updateSummary();
       }, (e) => {
@@ -234,6 +241,15 @@
         }));
         const first = tpl();
         if (first) updateFields(defs[first.value], 1);
+        const box = q("areas");
+        box.replaceChildren();
+        areas = null;
+        if (product.additionalAreas?.length) {
+          await loadScript(ds.csEngine.replace("engine.js", "areas.js"));
+          if (seq !== startSeq) return;
+          areas = self.CoordinateStudioAreas.mount(box, product.additionalAreas);
+        }
+        box.hidden = !areas;
         hide(true, "status", "fallback");
         hide(false, "workspace");
         setStep(1, false);
@@ -367,6 +383,7 @@
             sessionToken: session.accessToken,
             location: L,
             personalization: getP(t.value),
+            areas: areas ? areas.values() : [],
             confirmation: { spelling: true, location: true, production: true },
           })).cart;
         }

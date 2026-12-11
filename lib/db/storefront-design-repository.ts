@@ -18,7 +18,7 @@ import {
   type DesignDocument,
   type StudioCanvasState,
 } from "@/lib/domain/design/studio";
-import { resolveTemplateDefinition } from "@/lib/domain/design/template-definition";
+import { resolveTemplateDefinition, templateEngravesLocation } from "@/lib/domain/design/template-definition";
 import {
   shopifyNumericIdFromGid,
   shopifyProductGid,
@@ -47,6 +47,7 @@ export class StorefrontDesignRepositoryError extends Error {
     | "STOREFRONT_SESSION_EXPIRED"
     | "STOREFRONT_TEMPLATE_UNAVAILABLE"
     | "STOREFRONT_DESIGN_UNSAFE"
+    | "STOREFRONT_AREA_REQUIRED"
     | "STOREFRONT_SESSION_CONFLICT") {
     super(code);
   }
@@ -131,7 +132,11 @@ async function loadReadyVariant(
       product: { tenantId: productLink.tenantId, status: "ACTIVE", deletedAt: null },
     },
     include: {
-      engravingAreas: { orderBy: { createdAt: "asc" }, take: 1 },
+      engravingAreas: {
+        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+        take: 4,
+        include: { designTemplate: true },
+      },
       material: true,
       renderProfiles: {
         where: {
@@ -145,7 +150,7 @@ async function loadReadyVariant(
       },
       product: {
         include: {
-          engravingAreas: { where: { productVariantId: null }, orderBy: { createdAt: "asc" }, take: 1 },
+          engravingAreas: { where: { productVariantId: null, position: 0 }, orderBy: { createdAt: "asc" }, take: 1 },
           templateProducts: {
             orderBy: { sortOrder: "asc" },
             include: { template: true },
@@ -157,7 +162,7 @@ async function loadReadyVariant(
   if (!variant || !variant.materialId || !variant.material?.isActive) {
     throw new StorefrontDesignRepositoryError("STOREFRONT_VARIANT_UNAVAILABLE");
   }
-  const area = variant.engravingAreas[0] ?? variant.product.engravingAreas[0];
+  const area = variant.engravingAreas.find((item) => item.position === 0) ?? variant.product.engravingAreas[0];
   const profile = variant.renderProfiles[0];
   const transform = profile ? catalogRenderTransformSchema.safeParse(profile.transform) : null;
   const asset = profile?.storefrontMediaAsset;
@@ -168,7 +173,36 @@ async function loadReadyVariant(
       && template.status === "ACTIVE"
       && !template.deletedAt
       && definition !== null
+      // Text-only templates belong to additional areas, never the primary one.
+      && templateEngravesLocation(definition)
     ));
+  // Additional areas: text-only, each with its own merchant-chosen template. An area
+  // whose template was archived is dropped if optional and blocks the product if required.
+  const additionalAreas = [];
+  for (const extra of variant.engravingAreas.filter((item) => item.position > 0)) {
+    const template = extra.designTemplate;
+    const definition = template
+      && template.tenantId === productLink.tenantId
+      && template.status === "ACTIVE"
+      && !template.deletedAt
+      ? resolveTemplateDefinition(template.canvasDefinition)
+      : null;
+    if (!template || !definition || templateEngravesLocation(definition)) {
+      if (extra.required) throw new StorefrontDesignRepositoryError("STOREFRONT_RENDER_UNAVAILABLE");
+      continue;
+    }
+    additionalAreas.push({
+      engravingArea: engravingAreaDto(extra),
+      required: extra.required,
+      template: {
+        id: template.id,
+        slug: template.slug,
+        name: template.name,
+        version: template.version,
+        definition,
+      },
+    });
+  }
   if (
     !area
     || !profile
@@ -192,6 +226,7 @@ async function loadReadyVariant(
     product: { name: variant.product.name },
     variant: { name: variant.name, sku: variant.sku },
     engravingArea: engravingAreaDto(area),
+    additionalAreas,
     templates: templates.map(({ template, definition }) => ({
       id: template.id,
       slug: template.slug,
@@ -234,6 +269,11 @@ function publicSessionView(
         sku: ready.variant.sku,
       },
       engravingArea: ready.engravingArea,
+      additionalAreas: ready.additionalAreas.map((extra) => ({
+        engravingArea: extra.engravingArea,
+        required: extra.required,
+        template: { id: extra.template.id, name: extra.template.name, definition: extra.template.definition },
+      })),
       templates: ready.templates.map((template) => ({
         id: template.id,
         name: template.name,
@@ -357,7 +397,59 @@ function buildSessionDocument(
     formattedCoordinates: normalizedLocation.formattedCoordinates,
     placeLabel: normalizedLocation.placeLabel,
   });
-  return { personalization, template, normalizedLocation, document };
+  const additionalAreas = buildAdditionalAreaDocuments(ready, input, personalization);
+  return { personalization, template, normalizedLocation, document, additionalAreas };
+}
+
+/**
+ * Lays out each additional area from the server's own area and template records.
+ * Areas the shopper left empty are skipped unless the merchant made them required.
+ */
+function buildAdditionalAreaDocuments(
+  ready: Awaited<ReturnType<typeof loadReadyVariant>>,
+  input: StorefrontDesignInput,
+  primary: ReturnType<typeof personalizationSchema.parse>,
+) {
+  const submitted = new Map(input.areas.map((area) => [area.areaId, area]));
+  for (const areaId of submitted.keys()) {
+    if (!ready.additionalAreas.some((extra) => extra.engravingArea.id === areaId)) {
+      throw new StorefrontDesignRepositoryError("STOREFRONT_TEMPLATE_UNAVAILABLE");
+    }
+  }
+  const results = [];
+  for (const extra of ready.additionalAreas) {
+    const entry = submitted.get(extra.engravingArea.id);
+    const fields = extra.template.definition.fields;
+    // Only the fields this area's template collects count; stray text is ignored.
+    const text = {
+      primaryText: fields.primaryText ? entry?.primaryText ?? "" : "",
+      dateText: fields.dateText ? entry?.dateText ?? "" : "",
+      message: fields.message ? entry?.message ?? "" : "",
+    };
+    const empty = !text.primaryText && !text.dateText && !text.message;
+    if (empty) {
+      if (extra.required) throw new StorefrontDesignRepositoryError("STOREFRONT_AREA_REQUIRED");
+      continue;
+    }
+    const personalization = personalizationSchema.parse({
+      templateId: extra.template.id,
+      ...text,
+      secondaryText: "",
+      fontFamily: entry?.fontFamily ?? extra.template.definition.defaultFont,
+      alignment: "center",
+      fontScale: 1,
+      letterSpacingMm: primary.letterSpacingMm,
+    });
+    const document = buildDesignDocument({
+      template: extra.template.definition,
+      personalization,
+      engravingArea: extra.engravingArea,
+      formattedCoordinates: "",
+      placeLabel: null,
+    });
+    results.push({ ...extra, personalization, document });
+  }
+  return results;
 }
 
 export async function previewStorefrontDesign(input: {
@@ -432,6 +524,21 @@ function cartEngravingDetail(document?: { elements?: Array<{ id?: unknown; conte
   return parts.length ? parts.join(" · ") : null;
 }
 
+function approvedAreaDetails(snapshot: unknown) {
+  const parsed = z.object({
+    additionalAreas: z.array(z.object({
+      engravingArea: z.object({ name: z.string() }).passthrough(),
+      document: z.object({ elements: z.array(z.object({ id: z.unknown(), content: z.unknown() }).passthrough()) }).passthrough(),
+    }).passthrough()).optional(),
+  }).passthrough().safeParse(snapshot);
+  return parsed.success
+    ? (parsed.data.additionalAreas ?? []).map((extra) => ({
+      name: extra.engravingArea.name,
+      text: cartEngravingDetail(extra.document),
+    }))
+    : [];
+}
+
 function approvedFeeVariantId(snapshot: unknown) {
   const fee = z.object({
     storefrontBinding: z.object({ personalizationFee: approvedPersonalizationFeeSchema.optional() }).passthrough(),
@@ -448,6 +555,7 @@ function approvedResult(session: {
   placeLabel?: string | null;
   templateName?: string | null;
   engravingText?: string | null;
+  areas?: Array<{ name: string; text: string | null }>;
 }, feeVariantId?: string | null) {
   if (!session.designReference || !session.designProjectId) {
     throw new StorefrontDesignRepositoryError("STOREFRONT_SESSION_CONFLICT");
@@ -460,6 +568,11 @@ function approvedResult(session: {
   if (details?.placeLabel) properties.Place = details.placeLabel;
   if (details?.templateName) properties.Layout = details.templateName;
   if (details?.engravingText) properties.Engraving = details.engravingText;
+  for (const area of details?.areas ?? []) {
+    // One visible line per additional area, e.g. "Back: M + A · 12.10.2022".
+    const key = area.name.replace(/^_+/, "").slice(0, 60) || "Additional engraving";
+    if (area.text && !(key in properties)) properties[key] = area.text;
+  }
   if (!Object.keys(properties).some((key) => !key.startsWith("_"))) {
     properties.Personalization = "Coordinate design approved";
   }
@@ -509,11 +622,14 @@ export async function approveStorefrontDesign(input: {
         placeLabel: existingProject?.placeLabel,
         templateName: existingProject?.template?.name,
         engravingText: cartEngravingDetail(existingCanvas?.document),
+        areas: approvedAreaDetails(existingProject?.approvedSnapshot),
       }, approvedFeeVariantId(existingProject?.approvedSnapshot));
     }
 
-    const { personalization, template, normalizedLocation, document } = buildSessionDocument(ready, input.design);
-    if (!document.fitsSafeArea) throw new StorefrontDesignRepositoryError("STOREFRONT_DESIGN_UNSAFE");
+    const { personalization, template, normalizedLocation, document, additionalAreas } = buildSessionDocument(ready, input.design);
+    if (!document.fitsSafeArea || additionalAreas.some((extra) => !extra.document.fitsSafeArea)) {
+      throw new StorefrontDesignRepositoryError("STOREFRONT_DESIGN_UNSAFE");
+    }
     const approvedAt = new Date();
     const projectId = crypto.randomUUID();
     const fee = await readPersonalizationFee(transaction, ready.tenantId, ready.connectionId);
@@ -555,6 +671,19 @@ export async function approveStorefrontDesign(input: {
       engravingArea: ready.engravingArea,
       personalization,
       document,
+      ...(additionalAreas.length ? {
+        additionalAreas: additionalAreas.map((extra) => ({
+          engravingArea: extra.engravingArea,
+          template: {
+            id: extra.template.id,
+            slug: extra.template.slug,
+            version: extra.template.version,
+            definition: extra.template.definition,
+          },
+          personalization: extra.personalization,
+          document: extra.document,
+        })),
+      } : {}),
     };
     const canvasState: StudioCanvasState = { schemaVersion: 2, personalization, document };
     const guestSession = await transaction.guestSession.create({
@@ -626,6 +755,10 @@ export async function approveStorefrontDesign(input: {
       placeLabel: normalizedLocation.placeLabel,
       templateName: template.name,
       engravingText: cartEngravingDetail(document),
+      areas: additionalAreas.map((extra) => ({
+        name: extra.engravingArea.name,
+        text: cartEngravingDetail(extra.document),
+      })),
     }, fee?.externalVariantId);
   }));
 }

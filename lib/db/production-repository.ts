@@ -72,6 +72,13 @@ function snapshotSummary(value: Prisma.JsonValue) {
     personalization: parsed.data.personalization,
     engravingArea: parsed.data.engravingArea,
     document: parsed.data.document,
+    /** Extra engraving areas, in production order after the primary area. */
+    additionalAreas: (parsed.data.additionalAreas ?? []).map((extra) => ({
+      name: extra.engravingArea.name,
+      widthMm: extra.engravingArea.widthMm,
+      heightMm: extra.engravingArea.heightMm,
+      text: extra.document.elements.map((element) => element.content).join(" · "),
+    })),
   };
 }
 

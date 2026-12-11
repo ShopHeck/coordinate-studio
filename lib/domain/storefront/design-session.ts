@@ -36,6 +36,19 @@ export const storefrontDesignInputSchema = storefrontSessionCredentialSchema.ext
     placeAddress: z.string().trim().min(1).max(500).optional(),
   }).strict(),
   personalization: personalizationSchema,
+  /**
+   * Text for additional engraving areas (the back of a pendant). Omitted or empty
+   * entries skip an optional area; the server decides which areas exist and which are
+   * required, and lays each one out again from its own template.
+   */
+  areas: z.array(z.object({
+    areaId: z.string().uuid(),
+    primaryText: z.string().trim().max(40).default(""),
+    dateText: z.string().trim().max(30).default(""),
+    message: z.string().trim().max(60).default(""),
+    fontFamily: personalizationSchema.shape.fontFamily,
+  }).strict()).max(3).default([])
+    .refine((areas) => new Set(areas.map((area) => area.areaId)).size === areas.length, "Each area can appear once."),
 }).strict();
 
 export const approveStorefrontDesignSchema = storefrontDesignInputSchema.extend({
