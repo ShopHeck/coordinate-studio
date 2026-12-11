@@ -1,0 +1,14 @@
+{
+  "name": "coordinate-studio-checkout-rules",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "license": "UNLICENSED",
+  "scripts": {
+    "typegen": "shopify app function typegen",
+    "build": "shopify app function build"
+  },
+  "dependencies": {
+    "@shopify/shopify_function": "^2.0.0"
+  }
+}

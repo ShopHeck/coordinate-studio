@@ -64,7 +64,18 @@ assert.ok(gzipSync(engine, { level: 9 }).byteLength <= lazyBudgets.engine.gzip, 
 assert.doesNotMatch(engine, /XMLHttpRequest|fetch\(|eval\(|new Function|document\.write|localStorage|sessionStorage/);
 assert.doesNotMatch(engine, /[^\x00-\x7f]/, "THEME_ENGINE_MUST_BE_ASCII");
 assert.doesNotMatch(contents.javascript, /[^\x00-\x7f]/, "THEME_CONTROLLER_MUST_BE_ASCII");
-const lazyGzip = { engine: gzipSync(engine, { level: 9 }).byteLength };
+// The cart handoff may call exactly one endpoint: Shopify's own cart/add.js.
+const cartAsset = await readFile(new URL("coordinate-studio-cart.js", assetsUrl), "utf8");
+assert.ok(Buffer.byteLength(cartAsset) <= 3_000, "THEME_CART_BUDGET_EXCEEDED");
+assert.equal(cartAsset.match(/fetch\(/g)?.length, 1, "THEME_CART_SINGLE_REQUEST");
+assert.match(cartAsset, /cart\/add\.js/);
+assert.doesNotMatch(cartAsset, /XMLHttpRequest|eval\(|new Function|document\.write|localStorage|sessionStorage|https?:\/\//);
+assert.doesNotMatch(cartAsset, /[^\x00-\x7f]/, "THEME_CART_MUST_BE_ASCII");
+assert.doesNotMatch(contents.javascript, /cart\/add\.js/, "THEME_CONTROLLER_MUST_LOAD_CART_LAZILY");
+const lazyGzip = {
+  engine: gzipSync(engine, { level: 9 }).byteLength,
+  cart: gzipSync(cartAsset, { level: 9 }).byteLength,
+};
 for (const family of ["serif", "sans", "condensed"]) {
   const font = await readFile(new URL(`coordinate-studio-font-${family}.js`, assetsUrl), "utf8");
   lazyGzip[family] = gzipSync(font, { level: 9 }).byteLength;

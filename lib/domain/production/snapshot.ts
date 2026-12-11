@@ -3,6 +3,7 @@ import { z } from "zod";
 import { personalizationSchema, templateSlugs } from "@/lib/domain/design/studio";
 import { catalogRenderTransformSchema } from "@/lib/domain/catalog/render-profile";
 import { DESIGN_FONT_SET } from "@/lib/domain/typography/glyph-font";
+import { approvedPersonalizationFeeSchema } from "@/lib/domain/storefront/personalization-fee";
 
 const millimeters = z.number().finite().min(0).max(1_000);
 
@@ -75,6 +76,7 @@ export const approvedDesignSnapshotSchema = z.object({
     connectionId: z.string().uuid(),
     externalProductId: z.string().regex(/^gid:\/\/shopify\/Product\/\d+$/),
     externalVariantId: z.string().regex(/^gid:\/\/shopify\/ProductVariant\/\d+$/),
+    personalizationFee: approvedPersonalizationFeeSchema.optional(),
   }).strict().optional(),
   productPreview: z.object({
     mediaAssetId: z.string().uuid(),

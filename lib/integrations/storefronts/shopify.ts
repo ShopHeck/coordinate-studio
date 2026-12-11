@@ -431,3 +431,58 @@ export async function getShopifyProducts(input: { shopDomain: string; accessToke
     }`, { ids: input.productIds });
   return { shop: data.shop, products: (data.nodes ?? []).flatMap((product) => product ? [normalizeRawProduct(product)] : []) };
 }
+
+const shopifyFeeVariantResponseSchema = z.object({
+  data: z.object({
+    shop: z.object({ currencyCode: z.string().length(3) }),
+    productVariant: z.object({
+      id: z.string().regex(/^gid:\/\/shopify\/ProductVariant\/\d+$/),
+      title: z.string(),
+      price: z.string().regex(/^\d+(?:\.\d+)?$/),
+      product: z.object({
+        id: z.string().regex(/^gid:\/\/shopify\/Product\/\d+$/),
+        title: z.string(),
+        status: z.string(),
+        tags: z.array(z.string()),
+      }),
+    }).nullable(),
+  }),
+  errors: z.array(z.object({ message: z.string() })).optional(),
+});
+
+/** Reads one variant of the shop for use as the personalization fee. Read-only (read_products). */
+export async function getShopifyFeeVariant(input: { shopDomain: string; accessToken: string; variantId: string }) {
+  const variantId = z.string().regex(/^gid:\/\/shopify\/ProductVariant\/\d{1,32}$/).parse(input.variantId);
+  const response = await fetch(`https://${input.shopDomain}/admin/api/${getServerEnv().SHOPIFY_API_VERSION}/graphql.json`, {
+    method: "POST",
+    headers: { accept: "application/json", "content-type": "application/json", "x-shopify-access-token": input.accessToken },
+    body: JSON.stringify({
+      query: `
+        query CoordinateStudioFeeVariant($id: ID!) {
+          shop { currencyCode }
+          productVariant(id: $id) { id title price product { id title status tags } }
+        }
+      `,
+      variables: { id: variantId },
+    }),
+    signal: AbortSignal.timeout(20_000),
+  }).catch(() => null);
+  if (!response) throw new ShopifyProviderError("SHOPIFY_API_UNAVAILABLE");
+  if (!response.ok) {
+    throw new ShopifyProviderError(response.status === 401 || response.status === 403 ? "SHOPIFY_API_REJECTED" : "SHOPIFY_API_UNAVAILABLE");
+  }
+  const parsed = shopifyFeeVariantResponseSchema.safeParse(await response.json().catch(() => null));
+  if (!parsed.success || parsed.data.errors?.length) throw new ShopifyProviderError("SHOPIFY_RESPONSE_INVALID");
+  const variant = parsed.data.data.productVariant;
+  if (!variant) return null;
+  return {
+    externalVariantId: variant.id,
+    externalProductId: variant.product.id,
+    variantTitle: variant.title,
+    productTitle: variant.product.title,
+    productStatus: variant.product.status,
+    tags: variant.product.tags,
+    priceAmount: variant.price,
+    currency: parsed.data.data.shop.currencyCode.toUpperCase(),
+  };
+}

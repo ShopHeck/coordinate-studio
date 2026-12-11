@@ -363,6 +363,10 @@ h2 {
 .shopify-availability-action span { color: #3c614a; font-size: 0.65rem; font-weight: 800; text-align: center; }
 .shopify-availability-action span.is-paused { color: #924f3d; }
 .shopify-availability-action .shopify-button { margin-top: 0; }
+.shopify-fee [data-fee-message] { max-width: 680px; margin: 0; color: #6d675d; font-size: 0.66rem; line-height: 1.55; }
+.shopify-fee-steps { max-width: 680px; margin: 0.7rem 0 0; padding-left: 1.1rem; color: #3f3a33; font-size: 0.64rem; line-height: 1.55; }
+.shopify-fee-steps li + li { margin-top: 0.3rem; }
+.shopify-fee-steps code { padding: 0 0.25rem; border-radius: 4px; background: #f1ece2; font-size: 0.95em; }
 
 .shopify-theme-link {
   min-height: 44px;

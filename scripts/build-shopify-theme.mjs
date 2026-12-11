@@ -1,6 +1,7 @@
 // Builds the theme app extension assets:
 // - coordinate-studio.js: the eager storefront controller (terser-minified source).
 // - coordinate-studio-engine.js: the shared layout/SVG engine, loaded on first use.
+// - coordinate-studio-cart.js: the cart handoff, loaded when the shopper adds to cart.
 // - coordinate-studio-font-<family>.js: one outline font each, loaded on first use.
 // Every asset is emitted as pure ASCII: storefront CDNs may serve scripts without a
 // charset, and a theme page without a UTF-8 declaration would otherwise misread glyph
@@ -24,18 +25,20 @@ const ascii = (text) => text.replace(/[^\x00-\x7f]/g, (char) => {
   return `\\u${code}`;
 });
 
-const engine = await build({
-  entryPoints: ["scripts/shopify-theme/engine.ts"],
-  bundle: true,
-  format: "iife",
-  minify: true,
-  target: "es2020",
-  legalComments: "none",
-  charset: "ascii",
-  tsconfig: "tsconfig.json",
-  write: false,
-});
-await writeFile(`${assets}/coordinate-studio-engine.js`, engine.outputFiles[0].text);
+for (const [entry, output] of [["engine.ts", "coordinate-studio-engine.js"], ["cart-entry.ts", "coordinate-studio-cart.js"]]) {
+  const bundle = await build({
+    entryPoints: [`scripts/shopify-theme/${entry}`],
+    bundle: true,
+    format: "iife",
+    minify: true,
+    target: "es2020",
+    legalComments: "none",
+    charset: "ascii",
+    tsconfig: "tsconfig.json",
+    write: false,
+  });
+  await writeFile(`${assets}/${output}`, bundle.outputFiles[0].text);
+}
 
 for (const family of ["serif", "sans", "condensed"]) {
   const font = JSON.parse(await readFile(`lib/domain/typography/fonts/${family}.json`, "utf8"));

@@ -9,6 +9,7 @@ const issueLabels: Record<StorefrontOrderIssueDto["code"], string> = {
   WRONG_SHOP: "Design belongs to another store",
   DESIGN_BINDING_MISMATCH: "Product or variant mismatch",
   SNAPSHOT_INVALID: "Approved snapshot failed validation",
+  PERSONALIZATION_FEE_MISSING: "Personalization fee not paid",
 };
 
 export function StorefrontOrderReviewQueue({ issues }: { issues: StorefrontOrderIssueDto[] }) {
@@ -20,7 +21,7 @@ export function StorefrontOrderReviewQueue({ issues }: { issues: StorefrontOrder
           <p className="eyebrow">Manual review</p>
           <h2 id="storefront-review-heading">{issues.length} Shopify {issues.length === 1 ? "line needs" : "lines need"} attention</h2>
         </div>
-        <p>No production output is created until the trusted store, product, variant, and approved snapshot agree.</p>
+        <p>No production output is created until the trusted store, product, variant, and approved snapshot agree. A missing personalization fee is flagged here but does not block production.</p>
       </div>
       <div className="production-list" role="list" aria-label="Shopify paid-order issues">
         {issues.map((issue) => (
@@ -34,7 +35,7 @@ export function StorefrontOrderReviewQueue({ issues }: { issues: StorefrontOrder
             <span>
               <small>Issue</small>
               <strong>{issueLabels[issue.code]}</strong>
-              <em>Production blocked</em>
+              <em>{issue.code === "PERSONALIZATION_FEE_MISSING" ? "Production continues; collect the fee" : "Production blocked"}</em>
             </span>
             <span>
               <small>Reference</small>

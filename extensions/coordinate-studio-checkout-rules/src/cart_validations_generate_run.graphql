@@ -1,0 +1,33 @@
+query CartValidationsGenerateRunInput {
+  buyerJourney {
+    step
+  }
+  cart {
+    lines {
+      id
+      quantity
+      design: attribute(key: "_coordinate_studio_design") {
+        value
+      }
+      fee: attribute(key: "_coordinate_studio_fee") {
+        value
+      }
+      parentRelationship {
+        parent {
+          id
+        }
+      }
+      merchandise {
+        __typename
+        ... on ProductVariant {
+          id
+          product {
+            title
+            personalizationRequired: hasAnyTag(tags: ["cs-personalization-required"])
+            personalizationFee: hasAnyTag(tags: ["cs-personalization-fee"])
+          }
+        }
+      }
+    }
+  }
+}
