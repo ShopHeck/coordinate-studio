@@ -55,3 +55,6 @@ output/
 extensions/*/node_modules/
 extensions/*/dist/
 extensions/*/generated/
+
+# Shopify Function schema is fetched at deploy time (signed-in Shopify CLI)
+extensions/coordinate-studio-checkout-rules/schema.graphql
